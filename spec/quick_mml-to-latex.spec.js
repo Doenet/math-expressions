@@ -90,6 +90,24 @@ for (let [tex, mml, text] of fromMmlCases) {
   });
 }
 
+// MathJax 4's tex2mml marks implied multiplication with INVISIBLE TIMES and
+// adds semantic attributes; both must be read.
+test("fromMml reads MathJax 4's invisible times (n x^{n-1})", () => {
+  const mml =
+    `<math ${MJ} data-latex="n x^{n-1}" data-semantic-type="infixop">` +
+    `<mi data-latex="n">n</mi>` +
+    `<mo data-semantic-type="operator" data-semantic-role="multiplication">&#x2062;</mo>` +
+    `<msup data-latex="x^{n-1}"><mi data-latex="x">x</mi>` +
+    `<mrow data-mjx-texclass="ORD"><mi>n</mi><mo>&#x2212;</mo><mn>1</mn></mrow></msup></math>`;
+  expect(me.fromMml(mml).equals(me.fromText("n x^(n-1)"))).toBe(true);
+  expect(me.fromMml(mml).equals(me.fromText("n x^n"))).toBe(false);
+});
+
+test("fromMml reads invisible times written as a character", () => {
+  const mml = `<math ${MJ}><mn>2</mn><mo>⁢</mo><mi>x</mi></math>`;
+  expect(me.fromMml(mml).equals(me.fromText("2x"))).toBe(true);
+});
+
 test("fromMml of an nth root does not drop the radicand", () => {
   const mml = `<math ${MJ}><mroot><mi>x</mi><mn>3</mn></mroot></math>`;
   expect(me.fromMml(mml).equals(me.fromText("3^(1/3)"))).toBe(false);
