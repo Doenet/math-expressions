@@ -108,6 +108,23 @@ test("fromMml reads invisible times written as a character", () => {
   expect(me.fromMml(mml).equals(me.fromText("2x"))).toBe(true);
 });
 
+// \dfrac, \tfrac and \displaystyle come back wrapped in <mstyle>; the wrapper
+// and its contents used to vanish, so \dfrac{x}{2}+1 read as 1.
+test("fromMml keeps what is inside <mstyle> (\\dfrac)", () => {
+  const mml =
+    `<math ${MJ}><mstyle displaystyle="true" scriptlevel="0">` +
+    `<mfrac><mi>x</mi><mn>2</mn></mfrac></mstyle><mo>+</mo><mn>1</mn></math>`;
+  expect(me.fromMml(mml).equals(me.fromText("x/2+1"))).toBe(true);
+  expect(me.fromMml(mml).equals(me.fromText("1"))).toBe(false);
+});
+
+test("fromMml reads the presentation inside <semantics>", () => {
+  const mml =
+    `<math ${MJ}><semantics><mrow><mn>2</mn><mi>x</mi></mrow>` +
+    `<annotation encoding="application/x-tex">2x</annotation></semantics></math>`;
+  expect(me.fromMml(mml).equals(me.fromText("2x"))).toBe(true);
+});
+
 test("fromMml of an nth root does not drop the radicand", () => {
   const mml = `<math ${MJ}><mroot><mi>x</mi><mn>3</mn></mroot></math>`;
   expect(me.fromMml(mml).equals(me.fromText("3^(1/3)"))).toBe(false);
