@@ -149,3 +149,21 @@ fn evaluate_to_constant_cases() {
     );
     assert!(evaluate_to_constant(&parse("0/0")).is_some_and(|v| v.re.is_nan()));
 }
+
+/// A closed expression whose certified digits don't depend on an inner
+/// constant: in `2^(e^(-500))` the value is 1 to over 200 digits, so the
+/// planner asks for `e` at a coarse, positive scale. The kernels then built
+/// `1 << (−p) as u32` with `p > 0`, a wrapped shift of about four billion
+/// bits, and the evaluation never returned (found by DoenetML's fuzzer,
+/// Doenet/DoenetML#3282). Each must come back, as 1.
+#[test]
+fn evaluate_to_constant_with_a_negligible_inner_constant_returns() {
+    for s in [
+        "2^(e^(-500))",
+        "3^(pi^(-400))",
+        "e^(e^(-500))",
+        "pi^(e^(-800))",
+    ] {
+        approx(evaluate_to_constant(&parse(s)), 1.0, 0.0);
+    }
+}
