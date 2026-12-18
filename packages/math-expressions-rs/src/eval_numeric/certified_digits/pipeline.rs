@@ -268,6 +268,18 @@ enum Tier2Outcome {
     Unknown(&'static str),
 }
 
+/// The coarsest scale the planner gives an op: a few bits below 1.
+///
+/// The planner derives each op's scale from how much its value can move the
+/// result, so an op whose contribution is negligible (`e` in `2^(e^(-227))`,
+/// where the result is 1 to 99 digits) gets a *positive*, coarse scale. The
+/// kernels compute at `p = s − guard` and build `1 << (−p) as u32`, which for
+/// `p > 0` wraps to a shift of about four billion bits: an allocation that
+/// exhausts memory or a loop that never ends. Computing an op finer than it
+/// needs is always sound (its error bound only shrinks), and a value no
+/// larger than `f64` carries needs at most about 1032 bits at this scale.
+const COARSEST_PLAN_SCALE: i64 = -8;
+
 /// One Tier-2 pass: backward precision planning (magnitude-informed via the
 /// Tier-0 record), then a single forward sweep over `MpFix`.
 fn tier2_run(
@@ -322,7 +334,7 @@ fn tier2_run(
         if -req + mag(i).abs().ceil() as i64 > 4 * max_bits {
             return Tier2Outcome::Unknown("planned precision exceeds budget");
         }
-        plan[i] = req.clamp(i64::from(i32::MIN / 2), i64::from(i32::MAX / 2)) as i32;
+        plan[i] = req.clamp(i64::from(i32::MIN / 2), COARSEST_PLAN_SCALE) as i32;
         // Push child requirements (reverse order: last child popped first in
         // this reverse walk is the *rightmost*, matching the stack layout).
         match &tape.ops[i] {
@@ -676,7 +688,7 @@ fn tier2_run_complex(
         if -req + mag(i).abs().ceil() as i64 > 4 * max_bits {
             return Tier2Outcome2::Unknown("planned precision exceeds budget");
         }
-        plan[i] = req.clamp(i64::from(i32::MIN / 2), i64::from(i32::MAX / 2)) as i32;
+        plan[i] = req.clamp(i64::from(i32::MIN / 2), COARSEST_PLAN_SCALE) as i32;
         match &tape.ops[i] {
             Op::Const(_) | Op::Var(_) | Op::Pi | Op::E | Op::I | Op::Root(_) => {}
             Op::Add(k) => {
