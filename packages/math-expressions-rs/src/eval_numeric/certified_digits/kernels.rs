@@ -149,6 +149,11 @@ pub fn exp_fix(x: &MpFix, s: i32, budget: &mut Budget) -> Option<MpFix> {
     }
     let s_r = i32::try_from(i64::from(s) - k).ok()?;
     let p = s_r - 4;
+    // e^v < 1.42·2^k is below one ulp at scale `s`: zero is within the
+    // contract, and ln 2 would be asked for at a scale coarser than itself.
+    if p > 0 {
+        return Some(MpFix::zero(s));
+    }
     let op_prec = p - 3;
     // r = v − k·ln2 at op_prec (|r| ≤ ln2/2 < 0.35 — the series contract).
     let r_mant = if k == 0 {
@@ -289,6 +294,10 @@ fn cached(name: &'static str, scale: i32, compute: impl Fn(i32) -> MpFix) -> MpF
 pub fn const_pi(s: i32) -> MpFix {
     cached("pi", s, |s| {
         let p = s - 8;
+        // Below one ulp of `s`; `-p` is a shift amount and must not wrap.
+        if p > 0 {
+            return MpFix::zero(s);
+        }
         let mut budget = Budget {
             remaining: i64::from(crate::resource_limits::current().max_series_terms),
         };
@@ -305,6 +314,10 @@ pub fn const_pi(s: i32) -> MpFix {
 pub fn const_ln2(s: i32) -> MpFix {
     cached("ln2", s, |s| {
         let p = s - 8;
+        // Below one ulp of `s`; `-p` is a shift amount and must not wrap.
+        if p > 0 {
+            return MpFix::zero(s);
+        }
         let scaled_1 = BigInt::from(1) << (-p) as u32;
         let mut power: BigInt = &scaled_1 / 3;
         let mut sum = power.clone();
