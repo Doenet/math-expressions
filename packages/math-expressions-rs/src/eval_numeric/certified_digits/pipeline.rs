@@ -557,8 +557,12 @@ fn powint_fix(x: &MpFix, k: i64, s: i32, budget: &mut Budget) -> Option<MpFix> {
 }
 
 /// Guard bits for an intermediate whose error reaches the result multiplied by
-/// `2^log2_factor`: none if that shrinks it, `None` beyond the precision budget.
+/// `2^log2_factor`: none if that shrinks it, `None` if the factor is beyond the
+/// precision budget or unknown (NaN: a base of 1 to a power beyond f64).
 pub(super) fn extra_bits(log2_factor: f64) -> Option<i32> {
+    if log2_factor.is_nan() {
+        return None;
+    }
     let cap = 8 * i64::from(crate::resource_limits::current().max_eval_precision_bits);
     let bits = log2_factor.max(0.0).ceil();
     (bits <= cap as f64).then_some(bits as i32)

@@ -8,7 +8,7 @@ use super::kernels::{self, Budget};
 use super::pipeline::extra_bits;
 use num_bigint::BigInt;
 use num_traits::{Signed, Zero};
-use std::f64::consts::LOG2_E;
+use std::f64::consts::{LOG2_E, PI};
 
 #[derive(Clone, Debug)]
 pub struct CFix {
@@ -73,6 +73,22 @@ impl CFix {
             return big;
         }
         big + 0.5 * (2.0 * (small - big)).exp2().ln_1p() / std::f64::consts::LN_2
+    }
+
+    /// Principal argument, to about f64 accuracy (NaN for zero).
+    fn arg(&self) -> f64 {
+        // Through logarithms: the parts may lie outside the f64 range.
+        let acute = (self.im.log2_abs() - self.re.log2_abs()).exp2().atan();
+        let upper = if self.re.mant.is_negative() {
+            PI - acute
+        } else {
+            acute
+        };
+        if self.im.mant.is_negative() {
+            -upper
+        } else {
+            upper
+        }
     }
 
     pub fn is_real_within_ulp(&self) -> bool {
@@ -368,8 +384,7 @@ pub fn atan2_fix(y: &MpFix, x: &MpFix, s: i32, budget: &mut Budget) -> Option<Mp
 /// a^b = exp(b·ln a) (principal).
 pub fn cpow(a: &CFix, b: &CFix, s: i32, budget: &mut Budget) -> Option<CFix> {
     // An error in b·ln a is multiplied by |a^b|, one in ln a by |b| as well.
-    let log2_out =
-        b.re.to_f64() * a.log2_norm() + b.im.to_f64().abs() * std::f64::consts::PI * LOG2_E;
+    let log2_out = b.re.to_f64() * a.log2_norm() - b.im.to_f64() * a.arg() * LOG2_E;
     let g = s - 16 - extra_bits(log2_out)?;
     let ln_a = cln(a, g - 8 - extra_bits(b.log2_norm())?, budget)?;
     let prod = cmul(b, &ln_a, g)?;

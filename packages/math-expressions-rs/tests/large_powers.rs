@@ -4,7 +4,7 @@
 //!
 //! Reference values are from mpmath, at 3000 bits.
 
-use math_expressions::eval_numeric::certified_digits::evaluate_to_precision;
+use math_expressions::eval_numeric::certified_digits::{evaluate_to_precision, Precise};
 use math_expressions::{evaluate_to_constant, Expr, TextToAst, TextToAstOptions};
 
 fn parse(s: &str) -> Expr {
@@ -55,6 +55,11 @@ fn general_powers() {
         ("sin(1/5)^(-60*pi)", 1.991_690_741_983_793_1e132),
         // Right before the planner found its operands, by a lucky surplus.
         ("cosh(pi)/cos(pi)/2^(-20*pi)", -9.515_444_481_676_29e19),
+        // The exponent multiplies the error in the logarithm of the base by 10^16.
+        (
+            "(1+pi*10^(-15))^(10^16*sqrt(2))",
+            1.973_310_550_283_523_7e19,
+        ),
     ] {
         assert_value(s, want, 0.0);
     }
@@ -84,7 +89,20 @@ fn complex_powers() {
             2.144_096_807_839_242e49,
             4.724_046_889_162_133e49,
         ),
+        // Of absolute value 1, whatever the size of the exponent.
+        (
+            "pi^(50000*i)",
+            -0.983_435_978_802_600_6,
+            0.181_255_829_138_185_1,
+        ),
     ] {
         assert_value(s, re, im);
     }
+}
+
+#[test]
+fn a_power_of_unknown_size_is_not_certified() {
+    // e^(pi*sqrt(2)); the base rounds to 1 and the exponent exceeds f64.
+    let p = evaluate_to_precision(&parse("(1+pi*10^(-400))^(10^400*sqrt(2))"), 20);
+    assert!(matches!(p, Precise::Unknown(_)), "{p:?}");
 }
