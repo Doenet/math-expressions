@@ -3,7 +3,8 @@
 //! `me.evaluate` / `me.evaluate_to_constant`.
 
 use math_expressions::{
-    evaluate_fast_f64, evaluate_to_constant, Expr, TextToAst, TextToAstOptions,
+    evaluate_fast_f64, evaluate_to_constant, evaluate_to_precision, Expr, TextToAst,
+    TextToAstOptions,
 };
 use std::collections::HashMap;
 
@@ -166,4 +167,54 @@ fn evaluate_to_constant_with_a_negligible_inner_constant_returns() {
     ] {
         approx(evaluate_to_constant(&parse(s)), 1.0, 0.0);
     }
+}
+
+/// Assert an evaluation equals `(re, im)` to within a few units of f64 accuracy.
+fn approx_relative(s: &str, re: f64, im: f64) {
+    let v = evaluate_to_constant(&parse(s)).unwrap_or_else(|| panic!("{s}: no value"));
+    let err = (v.re - re).hypot(v.im - im) / re.hypot(im);
+    assert!(err < 1e-14, "{s}: got {v:?}, off by {err:e}");
+}
+
+/// The partial product `pi*e` was rounded as if nothing followed it, and the
+/// error was then multiplied by the large factors after it. References: mpmath.
+#[test]
+fn a_complex_product_allows_for_the_factors_still_to_come() {
+    let x = 6.170_789_547_980_493e87;
+    for (s, re, im) in [
+        (
+            "pi*e*(3+i)^60",
+            7.669_118_155_725_538e30,
+            3.756_552_582_810_872e30,
+        ),
+        ("pi*e*(1+i)*exp(200)", x, x),
+        // A small factor, then a large one: only those still to come count.
+        (
+            "pi*e*exp(-200)*(9+i)^60",
+            2.876_082_743_043_671_3e-29,
+            1.070_263_011_982_676e-29,
+        ),
+        // The large factor is purely imaginary.
+        ("pi*e*(1+i)^210", 0.0, 3.464_127_748_211_744e32),
+    ] {
+        approx_relative(s, re, im);
+    }
+}
+
+/// Small values an f64 can hold, down to the subnormal ones, came back as 0:
+/// the power of two scaling the mantissa underflowed on its own.
+#[test]
+fn evaluate_to_constant_keeps_small_values() {
+    approx_relative("exp(-690)", 2.171_738_281_389_827e-300, 0.0);
+    approx_relative("exp(-700)", 9.859_676_543_759_77e-305, 0.0);
+    approx_relative("i*exp(-700)", 0.0, 9.859_676_543_759_77e-305);
+    // The nearest f64 to 2.0322308024242931e-313, which has 36 bits left.
+    let v = evaluate_to_constant(&parse("exp(-720)")).unwrap();
+    assert_eq!(v.re, 2.032_230_802_4e-313);
+    // A mantissa of over 900 bits is shortened first, on a separate path.
+    let v = evaluate_to_precision(&parse("exp(-700)"), 300).to_f64();
+    assert_eq!(v, Some(9.859_676_543_759_77e-305));
+    // Below the smallest f64.
+    let v = evaluate_to_constant(&parse("exp(-750)")).unwrap();
+    assert_eq!(v.re, 0.0);
 }
