@@ -501,7 +501,7 @@ fn tier2_run(
 }
 
 /// Integer power on MpFix: exact `mant^k` when small enough, otherwise
-/// square-and-multiply with intermediate rounding; negative k inverts first.
+/// square-and-multiply with intermediate rounding; negative k inverts last.
 fn powint_fix(x: &MpFix, k: i64, s: i32, budget: &mut Budget) -> Option<MpFix> {
     if k == 0 {
         return MpFix::from_number(&Number::Int(1), s.min(0));
