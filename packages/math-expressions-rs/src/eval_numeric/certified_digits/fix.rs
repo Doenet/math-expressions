@@ -83,6 +83,13 @@ impl MpFix {
         }
     }
 
+    /// log2 |value|, to about f64 accuracy at any scale; −∞ for zero.
+    pub fn log2_abs(&self) -> f64 {
+        let drop = self.mant.bits().saturating_sub(64);
+        let top = (&self.mant >> drop).to_f64().unwrap_or(0.0);
+        top.abs().log2() + drop as f64 + f64::from(self.scale)
+    }
+
     /// Coarsen to `new_scale ≥ self.scale`, rounding. Refining is a
     /// programming error (the stored precision cannot be invented).
     pub fn rescale(&self, new_scale: i32) -> MpFix {

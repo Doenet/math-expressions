@@ -440,8 +440,15 @@ fn tier2_run(
                 let b = stack.pop().unwrap();
                 let a = stack.pop().unwrap();
                 // a^b = exp(b·ln a), a > 0.
-                let guard = s - 16;
-                let Some(ln_a) = kernels::ln_fix(&a, guard, &mut budget) else {
+                if !a.mant.is_positive() {
+                    return Tier2Outcome::Unknown("power base not positive");
+                }
+                // An error in ln a reaches the result multiplied by b·a^b.
+                let log2_out = b.to_f64() * a.log2_abs();
+                let Some(guard) = extra_bits(log2_out + b.log2_abs()) else {
+                    return Tier2Outcome::Unknown("exp overflow in power");
+                };
+                let Some(ln_a) = kernels::ln_fix(&a, s - 16 - guard, &mut budget) else {
                     return Tier2Outcome::Unknown("power base not positive");
                 };
                 let prod = MpFix {
@@ -503,7 +510,9 @@ fn powint_fix(x: &MpFix, k: i64, s: i32, budget: &mut Budget) -> Option<MpFix> {
         if k == i64::MIN || x.mant.is_zero() {
             return None;
         }
-        let pos = powint_fix(x, -k, s - 8 - 2 * bits_of(k) as i32, budget)?;
+        // An error in x^|k| reaches its reciprocal divided by the square.
+        let guard = extra_bits(2.0 * k as f64 * x.log2_abs())?;
+        let pos = powint_fix(x, -k, s - 8 - 2 * bits_of(k) as i32 - guard, budget)?;
         return inv_fix(&pos, s);
     }
     // Guard the *result magnitude* before the loop. |x^k| ≈ 2^(k·msb(x)) bits,
@@ -519,7 +528,8 @@ fn powint_fix(x: &MpFix, k: i64, s: i32, budget: &mut Budget) -> Option<MpFix> {
         }
     }
     let steps = bits_of(k) as i32;
-    let work = s - 2 * steps - 4;
+    // An error in one factor reaches the result multiplied by all the others.
+    let work = s - 2 * steps - 4 - extra_bits(k as f64 * x.log2_abs())?;
     let mut acc: Option<MpFix> = None;
     let mut sq = x.at_scale(x.scale.max(work));
     let mut kk = k as u64;
@@ -544,6 +554,14 @@ fn powint_fix(x: &MpFix, k: i64, s: i32, budget: &mut Budget) -> Option<MpFix> {
     // the Ziv loop inspects actual mantissa bits.
     let acc = acc.unwrap();
     Some(if acc.scale >= s { acc } else { acc.rescale(s) })
+}
+
+/// Guard bits for an intermediate whose error reaches the result multiplied by
+/// `2^log2_factor`: none if that shrinks it, `None` beyond the precision budget.
+pub(super) fn extra_bits(log2_factor: f64) -> Option<i32> {
+    let cap = 8 * i64::from(crate::resource_limits::current().max_eval_precision_bits);
+    let bits = log2_factor.max(0.0).ceil();
+    (bits <= cap as f64).then_some(bits as i32)
 }
 
 fn mul_round(a: &MpFix, b: &MpFix, target: i32) -> Option<MpFix> {
