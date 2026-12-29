@@ -191,3 +191,18 @@ fn a_complex_product_allows_for_the_factors_still_to_come() {
         approx_relative(s, re, im);
     }
 }
+
+/// Small values an f64 can hold, down to the subnormal ones, came back as 0:
+/// the power of two scaling the mantissa underflowed on its own.
+#[test]
+fn evaluate_to_constant_keeps_small_values() {
+    approx_relative("exp(-690)", 2.171_738_281_389_827e-300, 0.0);
+    approx_relative("exp(-700)", 9.859_676_543_759_77e-305, 0.0);
+    approx_relative("i*exp(-700)", 0.0, 9.859_676_543_759_77e-305);
+    // The nearest f64 to 2.0322308024242931e-313, which has 35 bits left.
+    let v = evaluate_to_constant(&parse("exp(-720)")).unwrap();
+    assert_eq!(v.re, 2.032_230_802_4e-313);
+    // Below the smallest f64.
+    let v = evaluate_to_constant(&parse("exp(-750)")).unwrap();
+    assert_eq!(v.re, 0.0);
+}
