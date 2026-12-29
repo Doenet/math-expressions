@@ -509,30 +509,26 @@ fn sin_cos_reduced(r: &MpFix, p: i32, budget: &mut Budget) -> Option<(MpFix, MpF
     Some((MpFix { mant: s, scale: p }, MpFix { mant: c, scale: p }))
 }
 
-pub fn sin_fix(x: &MpFix, s: i32, budget: &mut Budget) -> Option<MpFix> {
+/// (sin x, cos x) at scale `s`; the two share a reduction and both series.
+pub fn sin_cos_fix(x: &MpFix, s: i32, budget: &mut Budget) -> Option<(MpFix, MpFix)> {
     let p = s - 4;
     let (r, q) = trig_reduce(x, p - 2, budget)?;
     let (sr, cr) = sin_cos_reduced(&r, p, budget)?;
-    let out = match q {
-        0 => sr,
-        1 => cr,
-        2 => sr.neg(),
-        _ => cr.neg(),
+    let (sn, cs) = match q {
+        0 => (sr, cr),
+        1 => (cr, sr.neg()),
+        2 => (sr.neg(), cr.neg()),
+        _ => (cr.neg(), sr),
     };
-    Some(out.rescale(s))
+    Some((sn.rescale(s), cs.rescale(s)))
+}
+
+pub fn sin_fix(x: &MpFix, s: i32, budget: &mut Budget) -> Option<MpFix> {
+    Some(sin_cos_fix(x, s, budget)?.0)
 }
 
 pub fn cos_fix(x: &MpFix, s: i32, budget: &mut Budget) -> Option<MpFix> {
-    let p = s - 4;
-    let (r, q) = trig_reduce(x, p - 2, budget)?;
-    let (sr, cr) = sin_cos_reduced(&r, p, budget)?;
-    let out = match q {
-        0 => cr,
-        1 => sr.neg(),
-        2 => cr.neg(),
-        _ => sr,
-    };
-    Some(out.rescale(s))
+    Some(sin_cos_fix(x, s, budget)?.1)
 }
 
 pub fn tan_fix(x: &MpFix, s: i32, budget: &mut Budget) -> Option<MpFix> {

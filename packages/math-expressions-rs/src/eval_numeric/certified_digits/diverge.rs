@@ -71,7 +71,7 @@ fn split_factors(fc: &Expr) -> Vec<Expr> {
 
 fn neg_exponent(n: &Number) -> Option<f64> {
     let v = n.to_f64();
-    (v < 0.0 && v.is_finite()).then(|| -v)
+    (v < 0.0 && v.is_finite()).then_some(-v)
 }
 
 fn apply_name(e: &Expr) -> Option<(String, &Expr)> {
