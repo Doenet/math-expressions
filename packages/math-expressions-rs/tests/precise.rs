@@ -328,6 +328,11 @@ fn p3_adversarial_arguments() {
         evaluate_to_precision(&parse("sin(2^5000)"), 10),
         Precise::Unknown(_)
     ));
+    // The finite argument makes the estimated result magnitude exceed i64 (#112).
+    assert!(matches!(
+        evaluate_to_precision(&parse("exp(10^30)"), 10),
+        Precise::Unknown(_)
+    ));
     // Tower exponentials → Unknown (scale overflow), not a hang.
     assert!(matches!(
         evaluate_to_precision(&parse("exp(exp(exp(20)))"), 10),
