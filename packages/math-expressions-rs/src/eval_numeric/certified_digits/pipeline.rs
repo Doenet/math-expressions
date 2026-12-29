@@ -280,6 +280,12 @@ enum Tier2Outcome {
 /// larger than `f64` carries needs at most about 1032 bits at this scale.
 const COARSEST_PLAN_SCALE: i64 = -8;
 
+// An estimate such as log2(exp(10^30)) already saturates the cast to i64.
+// Subtracting a negative scale must still put the operation over budget.
+fn planned_bits(magnitude: f64, scale: i64) -> i64 {
+    (magnitude.abs().ceil() as i64).saturating_sub(scale)
+}
+
 /// One Tier-2 pass: backward precision planning (magnitude-informed via the
 /// Tier-0 record), then a single forward sweep over `MpFix`.
 fn tier2_run(
@@ -313,7 +319,7 @@ fn tier2_run(
         let Some(req) = req_stack.pop() else {
             return Tier2Outcome::Unknown("planner stack imbalance");
         };
-        if -req + mag(i).abs().ceil() as i64 > 4 * max_bits {
+        if planned_bits(mag(i), req) > 4 * max_bits {
             return Tier2Outcome::Unknown("planned precision exceeds budget");
         }
         plan[i] = req.clamp(i64::from(i32::MIN / 2), COARSEST_PLAN_SCALE) as i32;
@@ -693,7 +699,7 @@ fn tier2_run_complex(
         let Some(req) = req_stack.pop() else {
             return Tier2Outcome2::Unknown("planner stack imbalance");
         };
-        if -req + mag(i).abs().ceil() as i64 > 4 * max_bits {
+        if planned_bits(mag(i), req) > 4 * max_bits {
             return Tier2Outcome2::Unknown("planned precision exceeds budget");
         }
         plan[i] = req.clamp(i64::from(i32::MIN / 2), COARSEST_PLAN_SCALE) as i32;
