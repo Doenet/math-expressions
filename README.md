@@ -49,7 +49,7 @@ Co-locates two language trees (the Doenet layout):
 ### `math-expressions-js-compat/` — the drop-in (published as `math-expressions`)
 
 The directory is `math-expressions-js-compat`, but its `package.json` `name` is
-**`math-expressions`** — this is the npm package (v3, `3.0.0-alpha.1`), a drop-in
+**`math-expressions`** — this is the npm package (v3, `3.0.0-alpha.2`), a drop-in
 replacement for the original math-expressions JS API (`me.fromText(...).equals(...)`),
 implemented in TypeScript over the wasm core — no math of its own.
 
