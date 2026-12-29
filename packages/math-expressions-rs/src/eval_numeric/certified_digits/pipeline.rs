@@ -132,8 +132,8 @@ pub fn evaluate_to_precision(e: &Expr, digits: usize) -> Precise {
 }
 
 /// The smallest magnitude Tier 0 may certify. Below it `f64` is subnormal: the
-/// relative error bounds no longer hold, and `|value|·ε` underflows to zero,
-/// whose log2 saturates the result's scale at `i32::MIN`, a shift of 2^31 bits.
+/// relative error bounds no longer hold, and below 2^-1023 `|value|·ε` underflows
+/// to zero, whose log2 saturates the result's scale at `i32::MIN`, a shift of 2^31 bits.
 const TIER0_SMALLEST: f64 = f64::MIN_POSITIVE;
 
 /// Evaluate a compiled tape at bindings to `digits` significant digits.
@@ -277,7 +277,7 @@ enum Tier2Outcome {
 ///
 /// The planner derives each op's scale from how much its value can move the
 /// result, so an op whose contribution is negligible (`e` in `2^(e^(-227))`,
-/// where the result is 1 to 99 digits) gets a *positive*, coarse scale. The
+/// where the result is 1 to 99 digits) gets a *positive*, coarse scale. Most
 /// kernels compute at `p = s − guard` and build `1 << (−p) as u32`, which for
 /// `p > 0` wraps to a shift of about four billion bits: an allocation that
 /// exhausts memory or a loop that never ends. Computing an op finer than it

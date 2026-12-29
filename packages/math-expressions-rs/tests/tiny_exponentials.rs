@@ -1,7 +1,7 @@
 //! An exponential far below the precision asked for must not be computed at a
 //! scale coarser than its own constants. `1+exp(-560)` asked `ln 2` for a
 //! positive scale, the shift amount wrapped to about 2^32, and the evaluation
-//! ran out of memory.
+//! never finished, holding about 2 GB of memory.
 
 use math_expressions::eval_numeric::certified_digits::fix::MpFix;
 use math_expressions::eval_numeric::certified_digits::kernels::{
@@ -42,6 +42,7 @@ fn a_tiny_exponential_alone_keeps_its_value() {
 fn an_exponential_near_the_precision_still_counts() {
     for (s, want) in [
         ("1+exp(-30)", 1.0 + (-30.0_f64).exp()),
+        // These two simplify to 1 before any kernel runs.
         ("exp(-560)*exp(560)", 1.0),
         ("(1+exp(-560)-1)*exp(560)", 1.0),
     ] {
@@ -64,7 +65,8 @@ fn certified_digits_of_tiny_values() {
     for (s, digits, re, im) in [
         // Zero at a coarse scale must refine, not come back as the answer.
         ("log(1-exp(-100))", 15, -3.98609342769318e257, 0.0),
-        // Subnormal as an f64.
+        // Subnormal as an f64, the first one just barely.
+        ("exp(-710)", 15, 4.796379219040232e-8, 0.0),
         ("exp(-720)", 15, 2.177552796586685e-12, 0.0),
         (
             "exp(-740+i)",

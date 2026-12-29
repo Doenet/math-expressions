@@ -150,7 +150,7 @@ pub fn exp_fix(x: &MpFix, s: i32, budget: &mut Budget) -> Option<MpFix> {
     let s_r = i32::try_from(i64::from(s) - k).ok()?;
     let p = s_r - 4;
     // e^v < 1.42·2^k is below one ulp at scale `s`: zero is within the
-    // contract, and ln 2 would be asked for at a scale coarser than itself.
+    // contract. A larger `p` would also ask for ln 2 at a positive scale.
     if p > 0 {
         return Some(MpFix::zero(s));
     }
