@@ -314,8 +314,7 @@ pub fn cexp(z: &CFix, s: i32, budget: &mut Budget) -> Option<CFix> {
     let mag = kernels::exp_fix(&z.re, g, budget)?;
     // Errors in the sine and cosine are multiplied by e^re.
     let g = g - extra_bits(z.re.to_f64() * LOG2_E)?;
-    let c = kernels::cos_fix(&z.im, g, budget)?;
-    let sn = kernels::sin_fix(&z.im, g, budget)?;
+    let (sn, c) = kernels::sin_cos_fix(&z.im, g, budget)?;
     Some(
         CFix {
             re: kernels::mul_fix(&mag, &c, s - 2)?,
