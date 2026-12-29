@@ -307,25 +307,7 @@ fn tier2_run(
     // forward value stack), assigning each op its output scale.
     let mut plan = vec![0i32; n];
     let mut req_stack: Vec<i64> = vec![i64::from(target_scale)];
-    // To pop children in the right order we need, for each op, the op index at
-    // which its left-most descendant subtree begins; recover it with a forward
-    // arity scan. (Despite the name, each slot holds that deepest-child *root*
-    // index, not a half-open range start — `child_indices` walks from it.)
-    let mut child_starts: Vec<usize> = Vec::with_capacity(n);
-    {
-        let mut pos_stack: Vec<usize> = Vec::new();
-        for (i, op) in tape.ops.iter().enumerate() {
-            let a = arity(op);
-            let start = if a == 0 {
-                i
-            } else {
-                pos_stack[pos_stack.len() - a]
-            };
-            child_starts.push(start);
-            pos_stack.truncate(pos_stack.len() - a);
-            pos_stack.push(i);
-        }
-    }
+    let starts = subtree_starts(tape);
     let max_bits = i64::from(lim.max_eval_precision_bits);
     for i in (0..n).rev() {
         let Some(req) = req_stack.pop() else {
@@ -347,7 +329,7 @@ fn tier2_run(
             }
             Op::Mul(k) => {
                 let total: f64 = mag(i);
-                let kids = child_indices(&child_starts, tape, i);
+                let kids = child_indices(&starts, tape, i);
                 let g = i64::from(64 - (u64::from(*k) + 1).leading_zeros()) + 2;
                 for &c in kids.iter() {
                     let child_req = req - (total - mag(c)).ceil() as i64 - g;
@@ -355,27 +337,23 @@ fn tier2_run(
                 }
             }
             Op::PowInt(k) => {
-                let c = child_starts[i];
+                let c = i - 1; // the only child ends just before its op
                 let child_req = req - (mag(i) - mag(c)).ceil() as i64 - i64::from(bits_of(*k)) - 2;
                 req_stack.push(child_req);
             }
             Op::Pow => {
-                let kids = child_indices(&child_starts, tape, i);
+                let kids = child_indices(&starts, tape, i);
                 let (a, b) = (kids[0], kids[1]);
                 // ∂/∂a = b·out/a, ∂/∂b = out·ln a.
                 let da = mag(b).max(0.0) + mag(i) - mag(a);
-                let db = mag(i)
-                    + record
-                        .get(a)
-                        .map(|v| v.abs().ln().abs().max(1.0).log2())
-                        .unwrap_or(1.0);
+                let db = mag(i) + log2_abs_ln(mag(a));
                 // LIFO: base pushed first so the exponent (rightmost child,
                 // reached first in this reverse walk) pops first.
                 req_stack.push(req - da.ceil() as i64 - 3);
                 req_stack.push(req - db.ceil() as i64 - 3);
             }
             Op::Call(id) => {
-                let c = child_starts[i];
+                let c = i - 1; // the only child ends just before its op
                 let d = record
                     .get(c)
                     .copied()
@@ -604,16 +582,38 @@ fn bits_of(k: i64) -> u32 {
     64 - k.unsigned_abs().leading_zeros()
 }
 
-/// The op indices of `i`'s children, left to right (from the arity scan).
-fn child_indices(child_starts: &[usize], tape: &CompiledExpr, i: usize) -> Vec<usize> {
+/// For each op, the index of the first op of the subtape computing its value:
+/// that subtape is `starts[i]..=i`.
+fn subtree_starts(tape: &CompiledExpr) -> Vec<usize> {
+    let mut starts = Vec::with_capacity(tape.ops.len());
+    // First op of each value on the stack.
+    let mut stack: Vec<usize> = Vec::with_capacity(tape.max_stack);
+    for (i, op) in tape.ops.iter().enumerate() {
+        let below = stack.len() - arity(op);
+        // An op begins where its leftmost child begins; a leaf, at itself.
+        let start = stack.get(below).copied().unwrap_or(i);
+        stack.truncate(below);
+        stack.push(start);
+        starts.push(start);
+    }
+    starts
+}
+
+/// log2 of |ln a| (at least 1) from log2 |a|. Going through the magnitude keeps
+/// it finite for a base that underflowed to zero in the f64 record.
+fn log2_abs_ln(log2_a: f64) -> f64 {
+    (log2_a * std::f64::consts::LN_2).abs().max(1.0).log2()
+}
+
+/// The op indices of `i`'s children, left to right.
+fn child_indices(starts: &[usize], tape: &CompiledExpr, i: usize) -> Vec<usize> {
     let a = arity(&tape.ops[i]);
     let mut kids = Vec::with_capacity(a);
-    // Children are the maximal subtapes ending just before i; walk backward.
+    // The children's subtapes end just before `i`, back to back; walk backward.
     let mut end = i; // exclusive
     for _ in 0..a {
-        let start = child_starts[end - 1];
         kids.push(end - 1);
-        end = start;
+        end = starts[end - 1];
     }
     kids.reverse();
     kids
@@ -665,21 +665,7 @@ fn tier2_run_complex(
 
     let mut plan = vec![0i32; n];
     let mut req_stack: Vec<i64> = vec![i64::from(target_scale)];
-    let mut child_starts: Vec<usize> = Vec::with_capacity(n);
-    {
-        let mut pos_stack: Vec<usize> = Vec::new();
-        for (i, op) in tape.ops.iter().enumerate() {
-            let a = arity(op);
-            let start = if a == 0 {
-                i
-            } else {
-                pos_stack[pos_stack.len() - a]
-            };
-            child_starts.push(start);
-            pos_stack.truncate(pos_stack.len() - a);
-            pos_stack.push(i);
-        }
-    }
+    let starts = subtree_starts(tape);
     let max_bits = i64::from(lim.max_eval_precision_bits);
     for i in (0..n).rev() {
         let Some(req) = req_stack.pop() else {
@@ -699,30 +685,26 @@ fn tier2_run_complex(
             }
             Op::Mul(k) => {
                 let total: f64 = mag(i);
-                let kids = child_indices(&child_starts, tape, i);
+                let kids = child_indices(&starts, tape, i);
                 let g = i64::from(64 - (u64::from(*k) + 1).leading_zeros()) + 2;
                 for &c in kids.iter() {
                     req_stack.push(req - (total - mag(c)).ceil() as i64 - g);
                 }
             }
             Op::PowInt(k) => {
-                let c = child_starts[i];
+                let c = i - 1; // the only child ends just before its op
                 req_stack.push(req - (mag(i) - mag(c)).ceil() as i64 - i64::from(bits_of(*k)) - 2);
             }
             Op::Pow => {
-                let kids = child_indices(&child_starts, tape, i);
+                let kids = child_indices(&starts, tape, i);
                 let (a, b) = (kids[0], kids[1]);
                 let da = mag(b).max(0.0) + mag(i) - mag(a);
-                let db = mag(i)
-                    + crecord
-                        .get(a)
-                        .map(|z| z.norm().ln().abs().max(1.0).log2())
-                        .unwrap_or(1.0);
+                let db = mag(i) + log2_abs_ln(mag(a));
                 req_stack.push(req - da.ceil() as i64 - 3);
                 req_stack.push(req - db.ceil() as i64 - 3);
             }
             Op::Call(id) => {
-                let c = child_starts[i];
+                let c = i - 1; // the only child ends just before its op
                 let d = crecord
                     .get(c)
                     .copied()
