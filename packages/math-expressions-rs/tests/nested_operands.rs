@@ -81,6 +81,20 @@ fn complex_products_find_every_operand() {
     }
 }
 
+/// Right before the fix too: guards the lookup of a single operand, which the
+/// fix rewrote. Here the operand is far smaller than the first op inside it.
+#[test]
+fn a_single_operand_is_found() {
+    for (s, re, im) in [
+        ("sin(exp(-30))^3", 8.194_012_623_990_515e-40, 0.0),
+        ("log(pi*10^(-30))", -67.932_822_903_971_97, 0.0),
+        ("i*sin(exp(-60))^3", 0.0, 6.714_184_288_211_593e-79),
+        ("i*sqrt(sin(exp(-100)))", 0.0, 1.928_749_847_963_917_8e-22),
+    ] {
+        assert_close(s, as_written(s, 20), re, im);
+    }
+}
+
 /// The base underflows to zero as an `f64`, so the logarithm the planner takes
 /// of it is infinite. That overflowed the planned scale.
 #[test]
