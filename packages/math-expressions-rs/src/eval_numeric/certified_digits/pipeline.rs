@@ -773,10 +773,18 @@ fn tier2_run_complex(
                 let k = *k as usize;
                 let start = stack.len() - k;
                 let work = s - 2 * (k as i32) - 2;
+                // A rounding error in a partial product reaches the result
+                // multiplied by the factors still to come: allow for their size.
+                let log2_bound = |z: &CFix| z.re.msb().max(z.im.msb()).map_or(0, |m| m + 1);
+                let mut rest: i64 = stack[start + 1..].iter().map(log2_bound).sum();
                 let mut acc = stack[start].clone();
                 let mut ok = true;
                 for x in &stack[start + 1..] {
-                    match cfix::cmul(&acc, x, work) {
+                    rest -= log2_bound(x);
+                    let Ok(scale) = i32::try_from(i64::from(work) - rest.max(0)) else {
+                        return Tier2Outcome2::Unknown("scale overflow");
+                    };
+                    match cfix::cmul(&acc, x, scale) {
                         Some(m) => acc = m,
                         None => {
                             ok = false;

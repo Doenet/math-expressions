@@ -167,3 +167,27 @@ fn evaluate_to_constant_with_a_negligible_inner_constant_returns() {
         approx(evaluate_to_constant(&parse(s)), 1.0, 0.0);
     }
 }
+
+/// Assert an evaluation equals `(re, im)` to within a few units of f64 accuracy.
+fn approx_relative(s: &str, re: f64, im: f64) {
+    let v = evaluate_to_constant(&parse(s)).unwrap_or_else(|| panic!("{s}: no value"));
+    let err = (v.re - re).hypot(v.im - im) / re.hypot(im);
+    assert!(err < 1e-14, "{s}: got {v:?}, off by {err:e}");
+}
+
+/// The partial product `pi*e` was rounded as if nothing followed it, and the
+/// error was then multiplied by the large third factor. References: mpmath.
+#[test]
+fn a_complex_product_allows_for_the_factors_still_to_come() {
+    let x = 1.194_298_978_514_594e44;
+    for (s, re, im) in [
+        (
+            "pi*e*(3+i)^60",
+            7.669_118_155_725_538e30,
+            3.756_552_582_810_872e30,
+        ),
+        ("pi*sqrt(2)*(1+i)*exp(100)", x, x),
+    ] {
+        approx_relative(s, re, im);
+    }
+}
