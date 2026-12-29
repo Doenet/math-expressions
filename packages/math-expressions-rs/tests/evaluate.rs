@@ -176,17 +176,17 @@ fn approx_relative(s: &str, re: f64, im: f64) {
 }
 
 /// The partial product `pi*e` was rounded as if nothing followed it, and the
-/// error was then multiplied by the large third factor. References: mpmath.
+/// error was then multiplied by the large factors after it. References: mpmath.
 #[test]
 fn a_complex_product_allows_for_the_factors_still_to_come() {
-    let x = 1.194_298_978_514_594e44;
+    let x = 6.170_789_547_980_493e87;
     for (s, re, im) in [
         (
             "pi*e*(3+i)^60",
             7.669_118_155_725_538e30,
             3.756_552_582_810_872e30,
         ),
-        ("pi*sqrt(2)*(1+i)*exp(100)", x, x),
+        ("pi*e*(1+i)*exp(200)", x, x),
     ] {
         approx_relative(s, re, im);
     }
@@ -199,7 +199,7 @@ fn evaluate_to_constant_keeps_small_values() {
     approx_relative("exp(-690)", 2.171_738_281_389_827e-300, 0.0);
     approx_relative("exp(-700)", 9.859_676_543_759_77e-305, 0.0);
     approx_relative("i*exp(-700)", 0.0, 9.859_676_543_759_77e-305);
-    // The nearest f64 to 2.0322308024242931e-313, which has 35 bits left.
+    // The nearest f64 to 2.0322308024242931e-313, which has 36 bits left.
     let v = evaluate_to_constant(&parse("exp(-720)")).unwrap();
     assert_eq!(v.re, 2.032_230_802_4e-313);
     // Below the smallest f64.
