@@ -83,6 +83,18 @@ impl MpFix {
         }
     }
 
+    /// log2 |value|, to about f64 accuracy at any scale; −∞ for zero.
+    pub fn log2_abs(&self) -> f64 {
+        let bits = self.mant.bits();
+        let drop = bits.saturating_sub(64);
+        let top = (&self.mant >> drop).to_f64().unwrap_or(0.0);
+        // Take the logarithm of a number in [1/2, 1]: near |value| = 1 that of
+        // `top` itself would cancel against the scale and leave only noise,
+        // which a power then multiplies by its exponent.
+        let fraction = top.abs() / 2f64.powi((bits - drop) as i32);
+        fraction.log2() + (bits as f64 + f64::from(self.scale))
+    }
+
     /// Coarsen to `new_scale ≥ self.scale`, rounding. Refining is a
     /// programming error (the stored precision cannot be invented).
     pub fn rescale(&self, new_scale: i32) -> MpFix {
@@ -148,14 +160,18 @@ impl MpFix {
     }
 
     pub fn to_f64(&self) -> f64 {
+        // Scale in two steps: 2^e alone can underflow where m·2^e does not.
+        let scaled = |m: &BigInt, e: i32| {
+            m.to_f64().unwrap_or(f64::NAN) * 2f64.powi(e / 2) * 2f64.powi(e - e / 2)
+        };
         // mant may exceed f64 range; go through a magnitude-safe split.
         let bits = self.mant.bits() as i64;
         if bits <= 900 {
-            self.mant.to_f64().unwrap_or(f64::NAN) * 2f64.powi(self.scale)
+            scaled(&self.mant, self.scale)
         } else {
             let drop = (bits - 64) as i32;
             let top = shift_round(&self.mant, -drop);
-            top.to_f64().unwrap_or(f64::NAN) * 2f64.powi(self.scale.saturating_add(drop))
+            scaled(&top, self.scale.saturating_add(drop))
         }
     }
 

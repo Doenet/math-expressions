@@ -5,8 +5,10 @@
 
 use super::fix::MpFix;
 use super::kernels::{self, Budget};
+use super::pipeline::extra_bits;
 use num_bigint::BigInt;
 use num_traits::{Signed, Zero};
+use std::f64::consts::{LOG2_E, PI};
 
 #[derive(Clone, Debug)]
 pub struct CFix {
@@ -60,6 +62,32 @@ impl CFix {
         CFix {
             re: self.im.neg(),
             im: self.re.clone(),
+        }
+    }
+
+    /// log2 |z|, to about f64 accuracy; −∞ for zero.
+    pub fn log2_norm(&self) -> f64 {
+        let (a, b) = (self.re.log2_abs(), self.im.log2_abs());
+        let (big, small) = (a.max(b), a.min(b));
+        if small == f64::NEG_INFINITY {
+            return big;
+        }
+        big + 0.5 * (2.0 * (small - big)).exp2().ln_1p() / std::f64::consts::LN_2
+    }
+
+    /// Principal argument, to about f64 accuracy (NaN for zero).
+    fn arg(&self) -> f64 {
+        // Through logarithms: the parts may lie outside the f64 range.
+        let acute = (self.im.log2_abs() - self.re.log2_abs()).exp2().atan();
+        let upper = if self.re.mant.is_negative() {
+            PI - acute
+        } else {
+            acute
+        };
+        if self.im.mant.is_negative() {
+            -upper
+        } else {
+            upper
         }
     }
 
@@ -176,7 +204,8 @@ pub fn cpowint(z: &CFix, k: i64, s: i32, budget: &mut Budget) -> Option<CFix> {
         }
     }
     let steps = 64 - k.leading_zeros() as i32;
-    let work = s - 2 * steps - 4;
+    // As in `powint_fix`: the other factors multiply an error in one.
+    let work = s - 2 * steps - 4 - extra_bits(k as f64 * z.log2_norm())?;
     let mut acc: Option<CFix> = None;
     let mut sq = z.rescale(work.min(z.re.scale.min(z.im.scale)));
     let mut kk = k as u64;
@@ -283,8 +312,9 @@ pub fn csqrt(z: &CFix, s: i32, budget: &mut Budget) -> Option<CFix> {
 pub fn cexp(z: &CFix, s: i32, budget: &mut Budget) -> Option<CFix> {
     let g = s - 16;
     let mag = kernels::exp_fix(&z.re, g, budget)?;
-    let c = kernels::cos_fix(&z.im, g, budget)?;
-    let sn = kernels::sin_fix(&z.im, g, budget)?;
+    // Errors in the sine and cosine are multiplied by e^re.
+    let g = g - extra_bits(z.re.to_f64() * LOG2_E)?;
+    let (sn, c) = kernels::sin_cos_fix(&z.im, g, budget)?;
     Some(
         CFix {
             re: kernels::mul_fix(&mag, &c, s - 2)?,
@@ -352,8 +382,10 @@ pub fn atan2_fix(y: &MpFix, x: &MpFix, s: i32, budget: &mut Budget) -> Option<Mp
 
 /// a^b = exp(b·ln a) (principal).
 pub fn cpow(a: &CFix, b: &CFix, s: i32, budget: &mut Budget) -> Option<CFix> {
-    let g = s - 16;
-    let ln_a = cln(a, g - 8, budget)?;
+    // An error in b·ln a is multiplied by |a^b|, one in ln a by |b| as well.
+    let log2_out = b.re.to_f64() * a.log2_norm() - b.im.to_f64() * a.arg() * LOG2_E;
+    let g = s - 16 - extra_bits(log2_out)?;
+    let ln_a = cln(a, g - 8 - extra_bits(b.log2_norm())?, budget)?;
     let prod = cmul(b, &ln_a, g)?;
     cexp(&prod, s, budget)
 }
