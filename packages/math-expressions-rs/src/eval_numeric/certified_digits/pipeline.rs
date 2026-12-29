@@ -131,6 +131,11 @@ pub fn evaluate_to_precision(e: &Expr, digits: usize) -> Precise {
     eval_tape(&tape, &[], digits)
 }
 
+/// The smallest magnitude Tier 0 may certify. Below it `f64` is subnormal: the
+/// relative error bounds no longer hold, and `|value|·ε` underflows to zero,
+/// whose log2 saturates the result's scale at `i32::MIN`, a shift of 2^31 bits.
+const TIER0_SMALLEST: f64 = f64::MIN_POSITIVE;
+
 /// Evaluate a compiled tape at bindings to `digits` significant digits.
 /// Real tiers first; expressions with complex intermediates (√ of a
 /// negative, `i`, principal powers) fall through to the complex tiers.
@@ -140,7 +145,7 @@ pub fn eval_tape(tape: &CompiledExpr, bindings: &[f64], digits: usize) -> Precis
     let t0 = float_bounds::run(tape, bindings, &mut record);
     if let float_bounds::Tier0Outcome::Ok(a) = &t0 {
         // Success criterion: err small enough for the requested digits.
-        if a.val != 0.0 && digits <= 15 {
+        if a.val.abs() >= TIER0_SMALLEST && digits <= 15 {
             let tol = 0.5 * a.val.abs() * 10f64.powi(1 - digits as i32);
             if a.err <= tol {
                 let scale = a.err.max(a.val.abs() * f64::EPSILON).log2().floor() as i32;
@@ -206,7 +211,7 @@ fn complex_path(tape: &CompiledExpr, bindings: &[f64], digits: usize) -> Precise
     let ct0 = float_bounds::run_complex(tape, bindings, &mut crecord);
     if let float_bounds::CTier0Outcome::Ok(a) = &ct0 {
         let mag = a.val.norm();
-        if mag != 0.0 && digits <= 15 {
+        if mag >= TIER0_SMALLEST && digits <= 15 {
             let tol = 0.5 * mag * 10f64.powi(1 - digits as i32);
             if a.err <= tol {
                 let scale = a.err.max(mag * f64::EPSILON).log2().floor() as i32;
