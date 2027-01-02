@@ -1,6 +1,7 @@
 //! Inverse hyperbolic functions (canonical `a…` spellings; `arc…` aliases).
 
 use super::{FnDef, DEFAULTS};
+use crate::eval_numeric::formula::functions;
 
 pub const ASINH: FnDef = FnDef {
     name: "asinh",
@@ -9,6 +10,7 @@ pub const ASINH: FnDef = FnDef {
     parse_latex: &["asinh", "arcsinh"],
     derivative: Some("1/sqrt(x^2 + 1)"),
     eval1: Some(|z| Some(z.asinh())),
+    real: Some(functions::ASINH),
     ..DEFAULTS
 };
 
@@ -19,6 +21,7 @@ pub const ACOSH: FnDef = FnDef {
     parse_latex: &["acosh", "arccosh"],
     derivative: Some("1/sqrt(x^2 - 1)"),
     eval1: Some(|z| Some(z.acosh())),
+    real: Some(functions::ACOSH),
     ..DEFAULTS
 };
 
@@ -29,6 +32,7 @@ pub const ATANH: FnDef = FnDef {
     parse_latex: &["atanh", "arctanh"],
     derivative: Some("1/(1 - x^2)"),
     eval1: Some(|z| Some(z.atanh())),
+    real: Some(functions::ATANH),
     ..DEFAULTS
 };
 
@@ -39,6 +43,7 @@ pub const ASECH: FnDef = FnDef {
     parse_latex: &["asech", "arcsech"],
     derivative: Some("-(1/sqrt(1 - x^2))/x"),
     eval1: Some(|z| Some(z.inv().acosh())),
+    real: Some(functions::ASECH),
     ..DEFAULTS
 };
 
@@ -49,6 +54,7 @@ pub const ACSCH: FnDef = FnDef {
     parse_latex: &["acsch", "arccsch"],
     derivative: Some("-(1/sqrt(x^2 + 1))/abs(x)"),
     eval1: Some(|z| Some(z.inv().asinh())),
+    real: Some(functions::ACSCH),
     ..DEFAULTS
 };
 
@@ -65,5 +71,6 @@ pub const ACOTH: FnDef = FnDef {
     // so nothing else pins this decision.
     derivative: Some("-1/(1 - x^2)"),
     eval1: Some(|z| Some(z.inv().atanh())),
+    real: Some(functions::ACOTH),
     ..DEFAULTS
 };

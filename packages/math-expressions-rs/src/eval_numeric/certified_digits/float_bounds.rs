@@ -7,7 +7,7 @@ use super::kernels::registry;
 use super::tape::{CompiledExpr, Op};
 use crate::num::Number;
 
-const U: f64 = f64::EPSILON / 2.0; // unit roundoff
+pub(crate) const U: f64 = f64::EPSILON / 2.0; // unit roundoff
 
 #[derive(Clone, Copy, Debug)]
 pub struct Approx64 {
@@ -187,7 +187,7 @@ fn eval_op(
     })
 }
 
-fn const_approx(n: &Number) -> Approx64 {
+pub(crate) fn const_approx(n: &Number) -> Approx64 {
     let v = n.to_f64();
     // Exactly-representable values carry no error; everything else half an
     // ulp from the nearest-double conversion.

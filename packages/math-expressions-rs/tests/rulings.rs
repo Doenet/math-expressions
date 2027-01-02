@@ -4,6 +4,7 @@
 //! JavaScript library and its users depend on it. So each has the cases it
 //! answers otherwise listed by name, and the list must be exact.
 
+use math_expressions::eval_numeric::formula::{Formula, Rules, Scratch};
 use math_expressions::eval_numeric::rulings::{Ruling, RULINGS};
 use math_expressions::{evaluate_fast_f64, evaluate_many, Expr, TextToAst};
 use std::collections::HashMap;
@@ -65,4 +66,27 @@ fn evaluate_many_differs_in_the_cases_listed() {
     let mut want = DIFFER.to_vec();
     want.insert(14, "round(100*1.005) at 0");
     assert_eq!(got, want);
+}
+
+/// `x^200` is past what a float holds, so the difference of two is none.
+const TOO_LARGE: &[&str] = &["x^200-x^200 at 100"];
+
+#[test]
+fn a_formula_answers_every_case_a_float_can() {
+    let got = failing(|e, x| {
+        let f = Formula::compile(e, &["x"], Rules::AS_WRITTEN).unwrap();
+        f.eval(&[x], &mut Scratch::default()).val
+    });
+    assert_eq!(got, TOO_LARGE);
+}
+
+#[test]
+fn a_formula_answers_the_same_for_many_points() {
+    let got = failing(|e, x| {
+        let f = Formula::compile(e, &["x"], Rules::AS_WRITTEN).unwrap();
+        let mut out = [0.0; 3];
+        f.eval_many(&[7.0], 0, &[1.5, x, 2.5], &mut out, &mut Scratch::default());
+        out[1]
+    });
+    assert_eq!(got, TOO_LARGE);
 }

@@ -15,6 +15,9 @@ crate-type = ["rlib"]
 # (cargo ignores profile sections in member manifests).
 
 [dependencies]
+# The same bits on every target, where `f64::sin` and the like are the
+# platform's (`eval_numeric::formula`).
+libm = "0.2"
 num-bigint = "0.4"
 num-rational = "0.4"
 num-traits = "0.2"

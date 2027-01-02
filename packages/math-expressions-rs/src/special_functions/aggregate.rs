@@ -21,6 +21,7 @@
 //! root — matching mathjs, which is what legacy evaluated through.
 
 use super::{FnDef, DEFAULTS};
+use crate::eval_numeric::formula::functions;
 use num_bigint::BigInt;
 use num_complex::Complex64;
 use num_rational::BigRational;
@@ -72,6 +73,7 @@ pub const MAX: FnDef = FnDef {
     name: "max",
     evaln: Some(|xs| ordered(xs, |s| *s.last().unwrap())),
     fold_exact: Some(|xs| xs.iter().max().cloned()),
+    real: Some(functions::MAX),
     ..DEFAULTS
 };
 
@@ -79,6 +81,7 @@ pub const MIN: FnDef = FnDef {
     name: "min",
     evaln: Some(|xs| ordered(xs, |s| s[0])),
     fold_exact: Some(|xs| xs.iter().min().cloned()),
+    real: Some(functions::MIN),
     ..DEFAULTS
 };
 

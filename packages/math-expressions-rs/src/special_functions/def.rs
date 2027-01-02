@@ -89,6 +89,10 @@ pub struct FnDef {
     /// order of kernel-bearing defs in [`ALL`](super::ALL)
     /// (`eval_numeric::certified_digits::kernels::registry`).
     pub kernel: Option<&'static crate::eval_numeric::certified_digits::kernels::FnKernel>,
+    /// Evaluation of real numbers with an error bound, for
+    /// [`formula`](crate::eval_numeric::formula). It is read there alone: what
+    /// a function has here changes no other evaluator.
+    pub real: Option<crate::eval_numeric::formula::RealFn>,
 }
 
 /// The all-defaults definition, for `..DEFAULTS` in family files.
@@ -108,4 +112,5 @@ pub const DEFAULTS: FnDef = FnDef {
     latex_commands: &[],
     latex_head: None,
     kernel: None,
+    real: None,
 };

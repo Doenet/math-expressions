@@ -5,6 +5,7 @@
 
 use super::{apply, int, FnDef, DEFAULTS};
 use crate::eval_numeric::certified_digits::kernels::{FixId, FnKernel};
+use crate::eval_numeric::formula::functions;
 use crate::normalize::{add, mul, pow};
 use num_bigint::BigInt;
 use num_complex::Complex64;
@@ -20,6 +21,7 @@ pub const EXP: FnDef = FnDef {
     eval1: Some(|z| Some(z.exp())),
     latex_commands: &[("exp", "exp")],
     kernel: Some(&EXP_KERNEL),
+    real: Some(functions::EXP),
     ..DEFAULTS
 };
 
@@ -48,6 +50,7 @@ pub const LOG: FnDef = FnDef {
     eval1: Some(|z| Some(z.ln())),
     latex_commands: &[("log", "log"), ("ln", "ln")],
     kernel: Some(&LN_KERNEL),
+    real: Some(functions::LOG),
     ..DEFAULTS
 };
 
@@ -83,6 +86,7 @@ pub const LOG10: FnDef = FnDef {
     latex_commands: &[("log10", "log10")],
     latex_head: Some("\\log_{10}"),
     kernel: Some(&LOG10_KERNEL),
+    real: Some(functions::LOG10),
     ..DEFAULTS
 };
 
@@ -106,6 +110,7 @@ pub const LOG2: FnDef = FnDef {
         [v] => exact_log(v, &BigRational::from(BigInt::from(2))),
         _ => None,
     }),
+    real: Some(functions::LOG2),
     ..DEFAULTS
 };
 

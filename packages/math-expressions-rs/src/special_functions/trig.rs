@@ -2,6 +2,7 @@
 
 use super::{apply, int, FnDef, DEFAULTS};
 use crate::eval_numeric::certified_digits::kernels::{FixId, FnKernel};
+use crate::eval_numeric::formula::functions;
 use crate::normalize::mul;
 
 pub const SIN: FnDef = FnDef {
@@ -15,6 +16,7 @@ pub const SIN: FnDef = FnDef {
     eval1: Some(|z| Some(z.sin())),
     latex_commands: &[("sin", "sin")],
     kernel: Some(&SIN_KERNEL),
+    real: Some(functions::SIN),
     ..DEFAULTS
 };
 
@@ -38,6 +40,7 @@ pub const COS: FnDef = FnDef {
     eval1: Some(|z| Some(z.cos())),
     latex_commands: &[("cos", "cos")],
     kernel: Some(&COS_KERNEL),
+    real: Some(functions::COS),
     ..DEFAULTS
 };
 
@@ -61,6 +64,7 @@ pub const TAN: FnDef = FnDef {
     eval1: Some(|z| Some(z.tan())),
     latex_commands: &[("tan", "tan")],
     kernel: Some(&TAN_KERNEL),
+    real: Some(functions::TAN),
     ..DEFAULTS
 };
 
@@ -88,6 +92,7 @@ pub const SEC: FnDef = FnDef {
     derivative: Some("sec(x)*tan(x)"),
     eval1: Some(|z| Some(z.cos().inv())),
     latex_commands: &[("sec", "sec")],
+    real: Some(functions::SEC),
     ..DEFAULTS
 };
 
@@ -101,6 +106,7 @@ pub const CSC: FnDef = FnDef {
     derivative: Some("-csc(x)*cot(x)"),
     eval1: Some(|z| Some(z.sin().inv())),
     latex_commands: &[("csc", "csc")],
+    real: Some(functions::CSC),
     ..DEFAULTS
 };
 
@@ -114,5 +120,6 @@ pub const COT: FnDef = FnDef {
     antiderivative: Some(|u| apply("log", apply("sin", u))),
     eval1: Some(|z| Some(z.tan().inv())),
     latex_commands: &[("cot", "cot")],
+    real: Some(functions::COT),
     ..DEFAULTS
 };

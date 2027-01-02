@@ -3,6 +3,7 @@
 //! illustrate per-parser spellings: lowercase in text, capitalized in LaTeX.
 
 use super::{real_only, FnDef, DEFAULTS};
+use crate::eval_numeric::formula::functions;
 use num_bigint::BigInt;
 use num_complex::Complex64;
 use num_rational::BigRational;
@@ -35,6 +36,7 @@ pub const MOD: FnDef = FnDef {
         [x, y] => Some(x - y * (x / y).floor()),
         _ => None,
     }),
+    real: Some(functions::MOD),
     ..DEFAULTS
 };
 
@@ -49,6 +51,7 @@ pub const ERF: FnDef = FnDef {
     // expression read one way when plotted and another way when evaluated.
     eval1: Some(|z| real_only(z, erf_real)),
     latex_commands: &[("erf", "erf")],
+    real: Some(functions::ERF),
     ..DEFAULTS
 };
 
@@ -61,7 +64,7 @@ pub const ERF: FnDef = FnDef {
 /// that was missing. Three intervals: a rational approximation to `erf` near
 /// zero, and two to `erfc` beyond it.
 #[allow(clippy::excessive_precision)]
-fn erf_real(x: f64) -> f64 {
+pub(crate) fn erf_real(x: f64) -> f64 {
     /// Upper bound of the first approximation interval.
     const THRESH: f64 = 0.46875;
     /// Cody's constant for `1/sqrt(pi)`.
@@ -192,6 +195,7 @@ pub const ARG: FnDef = FnDef {
     parse_latex: &["arg"],
     eval1: Some(|z| Some(Complex64::new(z.arg(), 0.0))),
     latex_commands: &[("arg", "arg")],
+    real: Some(functions::ARG),
     ..DEFAULTS
 };
 
@@ -200,6 +204,7 @@ pub const CONJ: FnDef = FnDef {
     parse_text: &["conj"],
     parse_latex: &["conj"],
     eval1: Some(|z| Some(z.conj())),
+    real: Some(functions::ITSELF),
     ..DEFAULTS
 };
 
@@ -210,6 +215,7 @@ pub const RE: FnDef = FnDef {
     eval1: Some(|z| Some(Complex64::new(z.re, 0.0))),
     latex_commands: &[("Re", "Re")],
     latex_head: Some("\\Re"),
+    real: Some(functions::ITSELF),
     ..DEFAULTS
 };
 
@@ -220,6 +226,7 @@ pub const IM: FnDef = FnDef {
     eval1: Some(|z| Some(Complex64::new(z.im, 0.0))),
     latex_commands: &[("Im", "Im")],
     latex_head: Some("\\Im"),
+    real: Some(functions::IM),
     ..DEFAULTS
 };
 
@@ -255,6 +262,7 @@ pub const NPR: FnDef = FnDef {
     parse_latex: &["nPr"],
     eval2: Some(|n, r| combinatorial(n, r, true)),
     fold_exact: Some(|xs| combinatorial_exact(xs, true)),
+    real: Some(functions::NPR),
     ..DEFAULTS
 };
 
@@ -264,6 +272,7 @@ pub const NCR: FnDef = FnDef {
     parse_latex: &["nCr"],
     eval2: Some(|n, r| combinatorial(n, r, false)),
     fold_exact: Some(|xs| combinatorial_exact(xs, false)),
+    real: Some(functions::NCR),
     ..DEFAULTS
 };
 
@@ -273,6 +282,7 @@ pub const FLOOR: FnDef = FnDef {
     parse_latex: &["floor"],
     eval1: Some(|z| real_only(z, f64::floor)),
     fold_exact: Some(|xs| unary(xs, |v| Some(v.floor()))),
+    real: Some(functions::FLOOR),
     ..DEFAULTS
 };
 
@@ -282,6 +292,7 @@ pub const CEIL: FnDef = FnDef {
     parse_latex: &["ceil"],
     eval1: Some(|z| real_only(z, f64::ceil)),
     fold_exact: Some(|xs| unary(xs, |v| Some(v.ceil()))),
+    real: Some(functions::CEIL),
     ..DEFAULTS
 };
 
@@ -295,6 +306,15 @@ pub const ROUND: FnDef = FnDef {
     // from JS `Math.round`, which breaks ties toward +∞: `round(-2.5)` is -3
     // here and -2 there. That divergence predates this facet.)
     fold_exact: Some(|xs| unary(xs, |v| Some(v.round()))),
+    real: Some(functions::ROUND),
+    ..DEFAULTS
+};
+
+/// A number kept between two others. Only a tree that is built calls it: no
+/// parser knows the name, and nothing but a formula evaluates it.
+pub const CLAMP: FnDef = FnDef {
+    name: "clamp",
+    real: Some(functions::CLAMP),
     ..DEFAULTS
 };
 
@@ -310,6 +330,7 @@ pub const ROOTOF: FnDef = FnDef {
 pub const FACTORIAL: FnDef = FnDef {
     name: "factorial",
     eval1: Some(|z| Some(gamma(z + 1.0))),
+    real: Some(functions::FACTORIAL),
     ..DEFAULTS
 };
 
