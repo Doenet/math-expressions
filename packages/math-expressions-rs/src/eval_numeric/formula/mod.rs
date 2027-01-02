@@ -149,7 +149,7 @@ pub struct Formula {
 }
 
 /// Memory an evaluation reuses.
-#[derive(Debug, Default)]
+#[derive(Debug, Clone, Default)]
 pub struct Scratch {
     stack: Vec<Approx64>,
     complex: Vec<num_complex::Complex64>,
