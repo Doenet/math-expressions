@@ -99,7 +99,32 @@ pub fn simplify_with(e: &Expr, assumptions: &Assumptions) -> Expr {
     if crate::equality::contains_blank(e) {
         return e.clone();
     }
+    // A root of 0 is 0 before anything cancels: `sqrt(0)/sqrt(0)` is `0/0`,
+    // which has no value, and not 1.
+    if e.any_subexpr(&|e| root_of_0_or_1(e).is_some()) {
+        return crate::normalize::full_simplify(&without_roots_of_0_and_1(e), assumptions);
+    }
     crate::normalize::full_simplify(e, assumptions)
+}
+
+/// What `e` is where it is a root, of a whole degree, of 0 or of 1: that
+/// number, as it is spelled.
+fn root_of_0_or_1(e: &Expr) -> Option<Expr> {
+    let Expr::Apply(head, args) = e else {
+        return None;
+    };
+    let Expr::Sym(s) = &**head else { return None };
+    match as_root_call(&s.name(), args)?.1 {
+        Expr::Num(n) if n.is_zero() => Some(Expr::int(0)),
+        Expr::Num(n) if n.is_one() => Some(Expr::Num(n.clone())),
+        _ => None,
+    }
+}
+
+/// `e` with each such root as its number, the inner ones first.
+fn without_roots_of_0_and_1(e: &Expr) -> Expr {
+    let e = map_children(e, without_roots_of_0_and_1);
+    root_of_0_or_1(&e).unwrap_or(e)
 }
 
 /// Port of `me.simplify_logical`: numeric folding under assumptions, then push
@@ -1400,7 +1425,7 @@ fn rule_radical(e: &Expr, assumptions: &Assumptions) -> Option<Expr> {
         Expr::Apply(head, args) => {
             let Expr::Sym(s) = &**head else { return None };
             let (degree, radicand, root) = as_root_call(&s.name(), args)?;
-            simplify_root(degree, radicand, root, assumptions)
+            root_of_0_or_1(e).or_else(|| simplify_root(degree, radicand, root, assumptions))
         }
         _ => None,
     }
@@ -1476,7 +1501,7 @@ fn simplify_root(
     let (coeff, rest) = split_coeff(radicand.clone());
     let (cn, cd) = as_small_rational(&coeff)?;
     if cn == 0 {
-        return None; // a zero radicand is canonicalized elsewhere
+        return None; // a root of 0 is 0 (`root_of_0_or_1`)
     }
     let spelling = coeff.spelling();
 
