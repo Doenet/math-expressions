@@ -2,7 +2,7 @@
 //! [`FnDef::real`](crate::special_functions::FnDef) of each.
 
 use super::super::certified_digits::float_bounds::{Approx64, U};
-use super::arith::{ln as ln_of, scaled, NONE};
+use super::arith::{scaled, NONE};
 use crate::special_functions as defs;
 use num_complex::Complex64;
 
@@ -246,22 +246,6 @@ fn factorial(x: f64) -> f64 {
     z.map_or(f64::NAN, |z| z.re)
 }
 
-fn log10(x: f64) -> f64 {
-    if x == 0.0 {
-        f64::NAN
-    } else {
-        libm::log10(x)
-    }
-}
-
-fn log2(x: f64) -> f64 {
-    if x == 0.0 {
-        f64::NAN
-    } else {
-        libm::log2(x)
-    }
-}
-
 fn erf(x: f64) -> f64 {
     defs::misc::erf_real(x)
 }
@@ -344,9 +328,9 @@ pub(crate) const ACSCH: RealFn = one(
 );
 pub(crate) const ACOTH: RealFn = one(|x| libm::atanh(1.0 / x), |x| 1.0 / (1.0 - x * x));
 pub(crate) const EXP: RealFn = one(libm::exp, libm::exp);
-pub(crate) const LOG: RealFn = one(ln_of, |x| 1.0 / x);
-pub(crate) const LOG10: RealFn = one(log10, |x| 1.0 / (x * std::f64::consts::LN_10));
-pub(crate) const LOG2: RealFn = one(log2, |x| 1.0 / (x * std::f64::consts::LN_2));
+pub(crate) const LOG: RealFn = one(libm::log, |x| 1.0 / x);
+pub(crate) const LOG10: RealFn = one(libm::log10, |x| 1.0 / (x * std::f64::consts::LN_10));
+pub(crate) const LOG2: RealFn = one(libm::log2, |x| 1.0 / (x * std::f64::consts::LN_2));
 pub(crate) const SQRT: RealFn = RealFn::One {
     f: f64::sqrt,
     df: |x| 0.5 / x.sqrt(),

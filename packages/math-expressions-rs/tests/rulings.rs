@@ -33,7 +33,7 @@ const DIFFER: &[&str] = &[
     "x/x at 0",
     "x^0 at 0",
     "e^(log(x)) at -2",
-    "e^(log(x)) at 0",
+    "log(x)/log(x) at 0",
     "floor(100x) at 0.29",
     "ceil(100x) at 0.07",
     "mod(x,0.1) at 0.3",
@@ -41,6 +41,9 @@ const DIFFER: &[&str] = &[
     "(-8)^x at 0.3333333333333333",
     "1/x at 0",
     "-1/x at 0",
+    "log(x) at 0",
+    "-log10(x) at 0",
+    "log_2(x)+1 at 0",
     "csc(x) at 0",
     "cot(x) at 0",
     "arccot(x) at 0",
@@ -65,6 +68,9 @@ fn evaluate_many_differs_in_the_cases_listed() {
     // Its `100*1.005` is rounded, where the other multiplies exactly.
     let mut want = DIFFER.to_vec();
     want.insert(14, "round(100*1.005) at 0");
+    // Its `1/log(x)` has no value at 0, where the other's is 0.
+    let after = want.iter().position(|&c| c == "log_2(x)+1 at 0").unwrap();
+    want.insert(after + 1, "1/log(x) at 0");
     assert_eq!(got, want);
 }
 

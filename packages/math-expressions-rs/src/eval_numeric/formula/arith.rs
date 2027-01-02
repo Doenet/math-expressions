@@ -178,21 +178,15 @@ pub(super) fn pow_err(a: Approx64, b: Approx64, val: f64) -> f64 {
 /// The logarithm of `x` in base `b`: a whole number where `x` is a power of `b`.
 #[inline]
 pub(super) fn log_base(x: f64, b: f64) -> f64 {
-    let v = ln(x) / ln(b);
+    // No base 0, and in base 1 the logarithm of 0 is of no one sign.
+    if b == 0.0 || x == 0.0 && b == 1.0 {
+        return f64::NAN;
+    }
+    let v = libm::log(x) / libm::log(b);
     let whole = v.round();
     if (v - whole).abs() <= 1e-12 * v.abs() && libm::pow(b, whole) == x {
         whole
     } else {
         v
-    }
-}
-
-/// The natural logarithm, with no value at 0.
-#[inline]
-pub(super) fn ln(x: f64) -> f64 {
-    if x == 0.0 {
-        f64::NAN
-    } else {
-        libm::log(x)
     }
 }

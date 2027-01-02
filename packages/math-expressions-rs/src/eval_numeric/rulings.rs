@@ -11,7 +11,8 @@
 //! 4. A negative number has its real root for an exponent that is a fraction
 //!    with an odd denominator, or a decimal that agrees with one to about 12
 //!    digits.
-//! 5. `1/0` is infinite; `log(0)` has no value.
+//! 5. `1/0` is infinite, and the logarithm of 0 is minus infinity; what is
+//!    worked out from either follows from it.
 
 /// What a formula is worth at a point.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -85,7 +86,8 @@ pub const RULINGS: &[Ruling] = &[
     case(2, "x^0", 0.0, NONE),
     case(2, "x^0", 5.0, Exactly(1.0)),
     case(2, "e^(log(x))", -2.0, NONE),
-    case(2, "e^(log(x))", 0.0, NONE),
+    case(2, "log(x)/log(x)", 0.0, NONE),
+    case(2, "x*log(x)", 0.0, NONE),
     // 3. Typed decimals at a jump.
     case(3, "floor(100x)", 0.29, Exactly(29.0)),
     case(3, "ceil(100x)", 0.07, Exactly(7.0)),
@@ -101,7 +103,11 @@ pub const RULINGS: &[Ruling] = &[
     // 5. Infinity.
     case(5, "1/x", 0.0, Exactly(INF)),
     case(5, "-1/x", 0.0, Exactly(-INF)),
-    case(5, "log(x)", 0.0, NONE),
+    case(5, "log(x)", 0.0, Exactly(-INF)),
+    case(5, "-log10(x)", 0.0, Exactly(INF)),
+    case(5, "log_2(x)+1", 0.0, Exactly(-INF)),
+    case(5, "1/log(x)", 0.0, Exactly(0.0)),
+    case(5, "e^(log(x))", 0.0, Exactly(0.0)),
     case(5, "csc(x)", 0.0, Exactly(INF)),
     case(5, "cot(x)", 0.0, Exactly(INF)),
     // Ordinary arithmetic.

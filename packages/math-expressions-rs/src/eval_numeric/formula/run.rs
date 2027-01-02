@@ -2,7 +2,7 @@
 //! time without them, and in complex steps.
 
 use super::super::certified_digits::float_bounds::{Approx64, U};
-use super::arith::{add, div, ln, log_base, mul, pow, pow_err, pow_int, scaled, Powers, NONE};
+use super::arith::{add, div, log_base, mul, pow, pow_err, pow_int, scaled, Powers, NONE};
 use super::compile::arity;
 use super::{Arithmetic, Formula, OfTwo, Op, RealFn, Scratch};
 use crate::special_functions::FnDef;
@@ -275,7 +275,7 @@ impl Formula {
             Op::LogBase => {
                 let [x, b] = [xs[0], xs[1]];
                 let val = log_base(x.val, b.val);
-                let by = ln(b.val);
+                let by = libm::log(b.val);
                 Approx64 {
                     val,
                     err: scaled(1.0 / (x.val * by), x.err)
