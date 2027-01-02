@@ -78,6 +78,47 @@ impl Formula {
         self.finish(stack[0])
     }
 
+    /// [`Formula::eval`]'s value, without the error bound, which takes longer to
+    /// work out than the value.
+    pub fn value(&self, inputs: &[f64], scratch: &mut Scratch) -> f64 {
+        // What reads the bounds needs them, and a complex step is its own.
+        if self.complex || self.jumps {
+            return self.eval(inputs, scratch).val;
+        }
+        let stack = &mut scratch.columns;
+        stack.clear();
+        for op in &self.ops {
+            let at = stack.len() - arity(op);
+            let value = match (*op, &stack[at..]) {
+                (Op::Const(i), _) => self.consts[i as usize].val,
+                (Op::Input(i), _) => {
+                    let x = inputs[i as usize];
+                    match self.rules.missing {
+                        Some(missing) if x.is_nan() && (missing.is)(x) => return missing.value,
+                        _ => x,
+                    }
+                }
+                (Op::Add(_), xs) => xs[1..].iter().fold(xs[0], |a, b| a + b),
+                (Op::Mul(_), xs) => xs[1..].iter().fold(xs[0], |a, b| a * b),
+                (Op::Div, &[a, b]) => a / b,
+                (Op::Neg, &[a]) => -a,
+                (_, xs) => {
+                    let of = |&val: &f64| Approx64 { val, err: 0.0 };
+                    let mut few = [NONE; 8];
+                    if xs.len() <= few.len() {
+                        few.iter_mut().zip(xs).for_each(|(to, x)| *to = of(x));
+                        self.step(op, &few[..xs.len()]).val
+                    } else {
+                        self.step(op, &xs.iter().map(of).collect::<Vec<_>>()).val
+                    }
+                }
+            };
+            stack.truncate(at);
+            stack.push(value);
+        }
+        self.shown(stack[0])
+    }
+
     /// Its value at each of `xs` for input `swept`, the other inputs as in
     /// `inputs`, into `out`: [`Formula::eval`]'s, without the error bounds.
     pub fn eval_many(

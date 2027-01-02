@@ -8,8 +8,9 @@
 //! is declared by [`Rules`]; the defaults are what the rest of this crate does.
 //! The agreed answers are the table in [`rulings`](super::rulings).
 //!
-//! [`Formula::eval`] gives the value at one point with a bound on its error, and
-//! [`Formula::eval_many`] the same values for many, without the bounds. Neither
+//! [`Formula::eval`] gives the value at one point with a bound on its error,
+//! [`Formula::value`] the same value without the bound, and
+//! [`Formula::eval_many`] the same values for many points. None of them
 //! allocates once its [`Scratch`] has grown, but for a function of more than
 //! eight arguments that only the complex rules know (`mean`).
 //!
@@ -68,7 +69,7 @@ pub struct Rules {
 /// is missing too, whatever it does with it.
 #[derive(Debug, Clone, Copy)]
 pub struct Missing {
-    /// Whether an input is missing.
+    /// Whether an input is missing; only a `NaN` is.
     pub is: fn(f64) -> bool,
     /// What a formula that reads one is worth: a `NaN` the caller can tell.
     pub value: f64,

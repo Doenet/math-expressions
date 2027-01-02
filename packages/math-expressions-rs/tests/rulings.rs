@@ -81,7 +81,7 @@ const TOO_LARGE: &[&str] = &["x^200-x^200 at 100"];
 fn a_formula_answers_every_case_a_float_can() {
     let got = failing(|e, x| {
         let f = Formula::compile(e, &["x"], Rules::AS_WRITTEN).unwrap();
-        f.eval(&[x], &mut Scratch::default()).val
+        f.value(&[x], &mut Scratch::default())
     });
     assert_eq!(got, TOO_LARGE);
 }

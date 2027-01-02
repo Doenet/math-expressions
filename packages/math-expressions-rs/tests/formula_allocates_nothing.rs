@@ -43,6 +43,7 @@ fn evaluating_allocates_nothing() {
         let (mut out, mut scratch) = (vec![0.0; 200], Scratch::default());
         let mut all = |scratch: &mut Scratch| {
             f.eval_many(&[0.0], 0, &xs, &mut out, scratch);
+            f.value(&[1.5], scratch);
             f.eval(&[1.5], scratch)
         };
         all(&mut scratch);

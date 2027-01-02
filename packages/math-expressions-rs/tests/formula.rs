@@ -142,7 +142,7 @@ fn every_function_compiles() {
 
 /// One meaning: the value at a point does not depend on how it is asked for.
 #[test]
-fn many_points_give_the_bits_one_gives() {
+fn every_way_to_ask_gives_the_same_bits() {
     let xs: Vec<f64> = (0..200).map(|i| f64::from(i) * 0.13 - 11.0).collect();
     let xs = [POINTS, &xs].concat();
     for rules in [Rules::AS_WRITTEN, Rules::default()] {
@@ -153,10 +153,12 @@ fn many_points_give_the_bits_one_gives() {
             f.eval_many(&[0.0], 0, &xs, &mut out, &mut scratch);
             for (&x, many) in xs.iter().zip(out) {
                 let one = f.eval(&[x], &mut scratch).val;
-                assert!(
-                    one.to_bits() == many.to_bits() || one.is_nan() && many.is_nan(),
-                    "{text} at {x}: {one} and {many}"
-                );
+                for other in [many, f.value(&[x], &mut scratch)] {
+                    assert!(
+                        one.to_bits() == other.to_bits() || one.is_nan() && other.is_nan(),
+                        "{text} at {x}: {one} and {other}"
+                    );
+                }
             }
         }
     }
@@ -313,7 +315,11 @@ fn a_missing_input_is_not_no_value() {
     };
     let f = Formula::compile(&parse("x^0+y"), &["x", "y", "z"], rules).unwrap();
     let mut scratch = Scratch::default();
-    let mut bits = |at: [f64; 3]| f.eval(&at, &mut scratch).val.to_bits();
+    let mut bits = |at: [f64; 3]| {
+        let value = f.value(&at, &mut scratch).to_bits();
+        assert_eq!(value, f.eval(&at, &mut scratch).val.to_bits(), "{at:?}");
+        value
+    };
     assert_eq!(bits([missing, 1.0, 1.0]), MARK);
     assert_eq!(bits([f64::NAN, missing, 1.0]), MARK);
     assert_ne!(bits([f64::NAN, 1.0, 1.0]), MARK);
