@@ -3,6 +3,7 @@
 
 use super::{apply, int, FnDef, DEFAULTS};
 use crate::eval_numeric::certified_digits::kernels::{FixId, FnKernel};
+use crate::eval_numeric::formula::functions;
 use crate::normalize::{add, mul, pow};
 use crate::num::Number;
 use num_complex::Complex64;
@@ -25,6 +26,7 @@ pub const ASIN: FnDef = FnDef {
     eval1: Some(|z| Some(z.asin())),
     latex_commands: &[("asin", "arcsin"), ("arcsin", "arcsin")],
     kernel: Some(&ASIN_KERNEL),
+    real: Some(functions::ASIN),
     ..DEFAULTS
 };
 
@@ -63,6 +65,7 @@ pub const ACOS: FnDef = FnDef {
     eval1: Some(|z| Some(z.acos())),
     latex_commands: &[("acos", "arccos"), ("arccos", "arccos")],
     kernel: Some(&ACOS_KERNEL),
+    real: Some(functions::ACOS),
     ..DEFAULTS
 };
 
@@ -98,6 +101,7 @@ pub const ATAN: FnDef = FnDef {
     eval1: Some(|z| Some(z.atan())),
     latex_commands: &[("atan", "arctan"), ("arctan", "arctan")],
     kernel: Some(&ATAN_KERNEL),
+    real: Some(functions::ATAN),
     ..DEFAULTS
 };
 
@@ -122,6 +126,7 @@ pub const ASEC: FnDef = FnDef {
     derivative: Some("(1/sqrt(x^2 - 1))/abs(x)"),
     eval1: Some(|z| Some(z.inv().acos())),
     latex_commands: &[("asec", "arcsec"), ("arcsec", "arcsec")],
+    real: Some(functions::ASEC),
     ..DEFAULTS
 };
 
@@ -133,6 +138,7 @@ pub const ACSC: FnDef = FnDef {
     derivative: Some("-(1/sqrt(x^2 - 1))/abs(x)"),
     eval1: Some(|z| Some(z.inv().asin())),
     latex_commands: &[("acsc", "arccsc"), ("arccsc", "arccsc")],
+    real: Some(functions::ACSC),
     ..DEFAULTS
 };
 
@@ -144,6 +150,7 @@ pub const ACOT: FnDef = FnDef {
     derivative: Some("-1/(x^2 + 1)"),
     eval1: Some(|z| Some(z.inv().atan())),
     latex_commands: &[("acot", "arccot"), ("arccot", "arccot")],
+    real: Some(functions::ACOT),
     ..DEFAULTS
 };
 
@@ -152,5 +159,6 @@ pub const ATAN2: FnDef = FnDef {
     parse_text: &["atan2"],
     parse_latex: &["atan2"],
     eval2: Some(|a, b| Some(Complex64::new(a.re.atan2(b.re), 0.0))),
+    real: Some(functions::ATAN2),
     ..DEFAULTS
 };

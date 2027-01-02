@@ -2,6 +2,7 @@
 
 use super::{apply, FnDef, DEFAULTS};
 use crate::eval_numeric::certified_digits::kernels::{FixId, FnKernel};
+use crate::eval_numeric::formula::functions;
 
 pub const SINH: FnDef = FnDef {
     name: "sinh",
@@ -14,6 +15,7 @@ pub const SINH: FnDef = FnDef {
     eval1: Some(|z| Some(z.sinh())),
     latex_commands: &[("sinh", "sinh")],
     kernel: Some(&SINH_KERNEL),
+    real: Some(functions::SINH),
     ..DEFAULTS
 };
 
@@ -37,6 +39,7 @@ pub const COSH: FnDef = FnDef {
     eval1: Some(|z| Some(z.cosh())),
     latex_commands: &[("cosh", "cosh")],
     kernel: Some(&COSH_KERNEL),
+    real: Some(functions::COSH),
     ..DEFAULTS
 };
 
@@ -60,6 +63,7 @@ pub const TANH: FnDef = FnDef {
     eval1: Some(|z| Some(z.tanh())),
     latex_commands: &[("tanh", "tanh")],
     kernel: Some(&TANH_KERNEL),
+    real: Some(functions::TANH),
     ..DEFAULTS
 };
 
@@ -87,6 +91,7 @@ pub const SECH: FnDef = FnDef {
     derivative: Some("-sech(x)*tanh(x)"),
     eval1: Some(|z| Some(z.cosh().inv())),
     latex_commands: &[("sech", "sech")],
+    real: Some(functions::SECH),
     ..DEFAULTS
 };
 
@@ -99,6 +104,7 @@ pub const CSCH: FnDef = FnDef {
     derivative: Some("-csch(x)*coth(x)"),
     eval1: Some(|z| Some(z.sinh().inv())),
     latex_commands: &[("csch", "csch")],
+    real: Some(functions::CSCH),
     ..DEFAULTS
 };
 
@@ -111,5 +117,6 @@ pub const COTH: FnDef = FnDef {
     derivative: Some("-csch(x)^2"),
     eval1: Some(|z| Some(z.tanh().inv())),
     latex_commands: &[("coth", "coth")],
+    real: Some(functions::COTH),
     ..DEFAULTS
 };

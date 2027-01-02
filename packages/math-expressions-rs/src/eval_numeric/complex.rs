@@ -213,7 +213,7 @@ fn number_to_complex(n: &Number) -> Complex64 {
 /// which hands it the *raw* tree — there `1/3` is still a quotient node
 /// rather than a folded rational, and missing it would make the fallback
 /// disagree with the canonical-tree walk `evaluate_fast_f64` runs.
-fn odd_root_exponent(e: &Expr) -> Option<i64> {
+pub(super) fn odd_root_exponent(e: &Expr) -> Option<i64> {
     match e {
         Expr::Num(Number::Rat(p, q, _)) => (q % 2 != 0).then_some(*p),
         Expr::Div(a, b) => match (&**a, &**b) {

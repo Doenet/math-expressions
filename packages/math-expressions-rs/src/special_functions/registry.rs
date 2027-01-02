@@ -58,6 +58,7 @@ pub static ALL: &[&FnDef] = &[
     &misc::FLOOR,
     &misc::CEIL,
     &misc::ROUND,
+    &misc::CLAMP,
     &misc::ROOTOF,
     &misc::FACTORIAL,
     &aggregate::SUM,

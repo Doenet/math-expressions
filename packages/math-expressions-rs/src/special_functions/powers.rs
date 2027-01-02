@@ -5,6 +5,7 @@
 
 use super::{FnDef, DEFAULTS};
 use crate::eval_numeric::certified_digits::kernels::{FixId, FnKernel};
+use crate::eval_numeric::formula::functions;
 use crate::expr::Expr;
 use crate::normalize::{mul, pow};
 use crate::num::Number;
@@ -27,6 +28,7 @@ pub const SQRT: FnDef = FnDef {
     eval1: Some(|z| Some(z.sqrt())),
     latex_commands: &[("sqrt", "sqrt")],
     kernel: Some(&SQRT_KERNEL),
+    real: Some(functions::SQRT),
     ..DEFAULTS
 };
 
@@ -60,6 +62,7 @@ pub const CBRT: FnDef = FnDef {
             z.powf(1.0 / 3.0)
         })
     }),
+    real: Some(functions::CBRT),
     ..DEFAULTS
 };
 
@@ -81,6 +84,7 @@ pub const NTHROOT: FnDef = FnDef {
         }
         Some(a.powc(b.inv()))
     }),
+    real: Some(functions::NTHROOT),
     ..DEFAULTS
 };
 
@@ -96,6 +100,7 @@ pub const ABS: FnDef = FnDef {
     }),
     latex_commands: &[("abs", "abs")],
     kernel: Some(&ABS_KERNEL),
+    real: Some(functions::ABS),
     ..DEFAULTS
 };
 
@@ -128,5 +133,6 @@ pub const SIGN: FnDef = FnDef {
         _ => None,
     }),
     latex_commands: &[("sign", "sign")],
+    real: Some(functions::SIGN),
     ..DEFAULTS
 };
