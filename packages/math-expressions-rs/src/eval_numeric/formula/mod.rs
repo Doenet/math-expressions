@@ -10,7 +10,8 @@
 //!
 //! [`Formula::eval`] gives the value at one point with a bound on its error, and
 //! [`Formula::eval_many`] the same values for many, without the bounds. Neither
-//! allocates once its [`Scratch`] has grown.
+//! allocates once its [`Scratch`] has grown, but for a function of more than
+//! eight arguments that only the complex rules know (`mean`).
 //!
 //! No value is `NaN`. Unlike the certified tape
 //! ([`certified_digits`](super::certified_digits)), which hands a hard point to
