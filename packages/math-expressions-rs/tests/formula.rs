@@ -403,3 +403,27 @@ fn an_infinity_has_a_side() {
     }
     assert!(at("mod(x,5)", inf).is_nan() && at("mod(x,5)", -inf).is_nan());
 }
+
+/// Arithmetic on numbers as typed is done on them, not on the floats nearest
+/// them: a count that lands on a whole number is one.
+#[test]
+fn numbers_as_typed_are_added_and_divided_exactly() {
+    let worth = |text: &str, rules: Rules| {
+        let e = TextToAst::new(Default::default()).convert(text).unwrap();
+        let f = Formula::compile(&e, &[], rules).unwrap();
+        f.eval(&[], &mut Scratch::default()).val
+    };
+    for (text, exactly) in [
+        ("(1000.3-1000)/0.1+1", 4.0),
+        ("(0.1+0.7)*10", 8.0),
+        ("0.1+0.2-0.3", 0.0),
+        ("1/49*49", 1.0),
+        ("1.1^2-1.21", 0.0),
+        ("10.5^200-10.5^200", 0.0),
+    ] {
+        assert_eq!(worth(text, Rules::AS_WRITTEN), exactly, "{text}");
+    }
+    assert!(worth("0.5^0/0", Rules::AS_WRITTEN).is_infinite());
+    assert!(worth("(0.5-0.5)^0", Rules::AS_WRITTEN).is_nan());
+    assert!(worth("(1000.3-1000)/0.1+1", Rules::default()) < 4.0);
+}

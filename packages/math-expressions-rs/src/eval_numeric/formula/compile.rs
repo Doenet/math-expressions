@@ -14,6 +14,14 @@ enum Task<'a> {
     Emit(Op),
 }
 
+/// A formula being compiled.
+struct Build {
+    f: Formula,
+    /// What each of its constants is exactly, where the rules ask for that and
+    /// it is known: `(1000.3 - 1000)/0.1` is 3, where the floats give less.
+    exact: Vec<Option<Number>>,
+}
+
 impl Formula {
     /// `e` as a formula of `inputs`, whose order is that of the values it is
     /// evaluated at. An input's name is the input whatever else it could mean.
@@ -24,7 +32,7 @@ impl Formula {
         if e.any_subexpr(&|e| matches!(e, Expr::Blank | Expr::Const(MathConst::None))) {
             return Err(NotAFormula::Blank);
         }
-        let mut f = Formula {
+        let f = Formula {
             ops: Vec::new(),
             consts: Vec::new(),
             rules,
@@ -34,17 +42,22 @@ impl Formula {
             jumps: false,
             depth: 0,
         };
+        let mut b = Build {
+            f,
+            exact: Vec::new(),
+        };
         let most = crate::resource_limits::current().max_tape_ops;
         let mut tasks = vec![Task::Visit(e)];
         while let Some(task) = tasks.pop() {
             match task {
-                Task::Visit(e) => f.visit(e, inputs, &mut tasks)?,
-                Task::Emit(op) => f.push(op),
+                Task::Visit(e) => b.visit(e, inputs, &mut tasks)?,
+                Task::Emit(op) => b.push(op),
             }
-            if f.ops.len() > most {
+            if b.f.ops.len() > most {
                 return Err(NotAFormula::TooLarge);
             }
         }
+        let mut f = b.f;
         let mut height = 0;
         for op in &f.ops {
             height = height + 1 - arity(op);
@@ -52,7 +65,9 @@ impl Formula {
         }
         Ok(f)
     }
+}
 
+impl Build {
     fn visit<'a>(
         &mut self,
         e: &'a Expr,
@@ -65,7 +80,10 @@ impl Formula {
             to.extend(xs.rev().map(Task::Visit));
         }
         match e {
-            Expr::Num(n) => self.constant_value(const_approx(n)),
+            Expr::Num(n) => {
+                let exact = (self.f.rules.exact_decimals && !n.is_inexact()).then(|| n.clone());
+                self.constant_value(const_approx(n), exact)
+            }
             Expr::Const(c) => match c {
                 MathConst::Pi => self.number(std::f64::consts::PI),
                 MathConst::E => self.number(std::f64::consts::E),
@@ -157,7 +175,7 @@ impl Formula {
             "pi" | "π" if policy.define_pi => self.number(std::f64::consts::PI),
             "e" if policy.define_e => self.number(std::f64::consts::E),
             "i" if policy.define_i => self.push(Op::I),
-            "E" if self.rules.capital_e_is_a_letter => self.number(f64::NAN),
+            "E" if self.f.rules.capital_e_is_a_letter => self.number(f64::NAN),
             _ => self.number(crate::expr::sym::mathjs_constant(name).unwrap_or(f64::NAN)),
         }
     }
@@ -169,34 +187,59 @@ impl Formula {
         } else {
             0.0
         };
-        self.constant_value(Approx64 { val, err })
+        self.constant_value(Approx64 { val, err }, None)
     }
 
-    fn constant_value(&mut self, c: Approx64) {
-        self.consts.push(c);
-        self.ops.push(Op::Const(self.consts.len() as u32 - 1));
+    fn constant_value(&mut self, c: Approx64, exact: Option<Number>) {
+        self.f.consts.push(c);
+        self.exact.push(exact);
+        self.f.ops.push(Op::Const(self.f.consts.len() as u32 - 1));
     }
 
     /// Append `op`, or the value it has where it reads constants alone.
     fn push(&mut self, op: Op) {
-        if let Op::Call(f, _) = op {
-            self.jumps |= matches!(f.real, Some(RealFn::Of { jumps: true, .. }));
+        let f = &mut self.f;
+        if let Op::Call(of, _) = op {
+            f.jumps |= matches!(of.real, Some(RealFn::Of { jumps: true, .. }));
         }
         let n = arity(&op);
-        let at = self.ops.len() - n;
-        let constant = n > 0 && self.ops[at..].iter().all(|op| matches!(op, Op::Const(_)));
+        let at = f.ops.len() - n;
+        let constant = n > 0 && f.ops[at..].iter().all(|op| matches!(op, Op::Const(_)));
         if constant {
             // The constants the last steps push are the last ones held.
-            let from = self.consts.len() - n;
-            let val = self.step(&op, &self.consts[from..]);
+            let from = f.consts.len() - n;
+            let exact = exactly(&op, &self.exact[from..]);
+            let val = match &exact {
+                Some(n) => const_approx(n),
+                None => f.step(&op, &f.consts[from..]),
+            };
             // In complex steps, one with no real value may have another.
-            if !(self.complex && val.val.is_nan()) {
-                self.ops.truncate(at);
-                self.consts.truncate(from);
-                return self.constant_value(val);
+            if !(f.complex && val.val.is_nan()) {
+                f.ops.truncate(at);
+                f.consts.truncate(from);
+                self.exact.truncate(from);
+                return self.constant_value(val, exact);
             }
         }
-        self.ops.push(op);
+        f.ops.push(op);
+    }
+}
+
+/// What `op` of `xs` is exactly, where arithmetic gives it. None also where it
+/// divides by 0 or raises it to no positive power, which the rules decide.
+fn exactly(op: &Op, xs: &[Option<Number>]) -> Option<Number> {
+    let fold = |by: fn(&Number, &Number) -> Number| {
+        let (first, rest) = xs.split_first()?;
+        rest.iter()
+            .try_fold(first.clone()?, |a, x| Some(by(&a, x.as_ref()?)))
+    };
+    match (op, xs) {
+        (Op::Add(_), _) => fold(Number::add),
+        (Op::Mul(_), _) => fold(Number::mul),
+        (Op::Div, [a, b]) => a.as_ref()?.checked_div(b.as_ref()?),
+        (Op::Neg, [a]) => Some(a.as_ref()?.neg()),
+        (Op::PowInt(k), [Some(a)]) if *k > 0 || !a.is_zero() => a.checked_pow_int(i64::from(*k)),
+        _ => None,
     }
 }
 
