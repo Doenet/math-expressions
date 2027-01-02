@@ -4,7 +4,7 @@
 use super::super::certified_digits::float_bounds::{Approx64, U};
 use super::arith::{add, div, ln, log_base, mul, pow, pow_err, pow_int, scaled, Powers, NONE};
 use super::compile::arity;
-use super::{Formula, Op, RealFn, Scratch};
+use super::{Arithmetic, Formula, OfTwo, Op, RealFn, Scratch};
 use crate::special_functions::FnDef;
 use num_complex::Complex64;
 
@@ -12,7 +12,37 @@ use num_complex::Complex64;
 /// in the processor's nearest cache.
 const BLOCK: usize = 64;
 
+impl OfTwo {
+    /// The bits [`Formula::eval`]'s value has at inputs worth `a` and `b`. Where
+    /// it is `NaN`, that is asked: an input may be missing.
+    #[inline]
+    pub fn of(self, a: f64, b: f64) -> f64 {
+        match self.by {
+            Arithmetic::Add => a + b,
+            Arithmetic::Sub => a - b,
+            Arithmetic::Mul => a * b,
+            Arithmetic::Div => a / b,
+        }
+    }
+}
+
 impl Formula {
+    /// The one operation it is, if it is one of two inputs.
+    pub fn of_two(&self) -> Option<OfTwo> {
+        if self.complex || !self.rules.infinite_poles {
+            return None;
+        }
+        let (by, a, b) = match self.ops[..] {
+            [Op::Input(a), Op::Input(b), Op::Add(2)] => (Arithmetic::Add, a, b),
+            [Op::Input(a), Op::Input(b), Op::Neg, Op::Add(2)] => (Arithmetic::Sub, a, b),
+            [Op::Input(a), Op::Input(b), Op::Mul(2)] => (Arithmetic::Mul, a, b),
+            [Op::Input(a), Op::Input(b), Op::Div] => (Arithmetic::Div, a, b),
+            _ => return None,
+        };
+        let inputs = [a, b];
+        Some(OfTwo { by, inputs })
+    }
+
     /// Its value at `inputs`, in the order it was compiled with, and a bound on
     /// the error, infinite where none is known. The value is `NaN` where it has
     /// none.

@@ -463,3 +463,38 @@ fn roots_of_a_fractional_index_are_powers() {
     assert!(at("mod(x,1/0)", 3.0).is_nan() && at("nthroot(x,1/0)", 3.0).is_nan());
     assert!(at("nthroot(x,0)", 5.0).is_nan() && at("nthroot(1,x)", f64::NAN).is_nan());
 }
+
+/// One operation on two inputs, worked out alone, gives the bits the formula
+/// gives.
+#[test]
+fn an_operation_on_two_inputs_is_known_as_one() {
+    let of = |text: &str| {
+        let e = TextToAst::new(Default::default()).convert(text).unwrap();
+        Formula::compile(&e, &["x", "y"], Rules::AS_WRITTEN).unwrap()
+    };
+    let values = [
+        0.0,
+        -0.0,
+        0.1,
+        -3.0,
+        1e300,
+        f64::INFINITY,
+        f64::NEG_INFINITY,
+    ];
+    for text in ["x+y", "x-y", "y-x", "x*y", "x/y", "x+x"] {
+        let f = of(text);
+        let one = f.of_two().expect(text);
+        for (a, b) in values.iter().flat_map(|a| values.map(|b| (*a, b))) {
+            let at = [a, b];
+            let [i, j] = one.inputs.map(|i| at[i as usize]);
+            let (is, got) = (f.eval(&at, &mut Scratch::default()).val, one.of(i, j));
+            assert!(
+                is.to_bits() == got.to_bits() || is.is_nan() && got.is_nan(),
+                "{text} at {at:?}: {got}, not {is}"
+            );
+        }
+    }
+    for text in ["x+y+1", "x^y", "x", "sin(x)", "x*y*i"] {
+        assert!(of(text).of_two().is_none(), "{text}");
+    }
+}

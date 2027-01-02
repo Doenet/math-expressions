@@ -149,6 +149,22 @@ pub struct Formula {
     depth: usize,
 }
 
+/// A formula that is one operation on two of its inputs, by position. Most of a
+/// document's are, and one is worked out on every tick.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct OfTwo {
+    by: Arithmetic,
+    pub inputs: [u32; 2],
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Arithmetic {
+    Add,
+    Sub,
+    Mul,
+    Div,
+}
+
 /// Memory an evaluation reuses.
 #[derive(Debug, Clone, Default)]
 pub struct Scratch {
