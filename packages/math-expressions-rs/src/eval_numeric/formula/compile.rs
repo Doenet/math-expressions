@@ -115,7 +115,8 @@ impl Formula {
                             Ok(())
                         }
                     }
-                    (f, [_, _]) if names(f, "log") => Op::LogBase,
+                    // As in the library: `log(8, 2)` is kept as written.
+                    (f, [_, _]) if names(f, "log") => return Err(NotAFormula::UnknownFunction),
                     // `sin^2(x)` is `sin(x)^2`, and `sin^(-1)(x)` its inverse.
                     (Expr::Pow(f, k), xs) => {
                         let Expr::Sym(s) = &**f else {

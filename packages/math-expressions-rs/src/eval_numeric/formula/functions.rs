@@ -151,7 +151,7 @@ fn sign(xs: &[Approx64], exact: Exact) -> Approx64 {
     let x = xs[0];
     settled(if x.val.is_nan() {
         f64::NAN
-    } else if x.val == 0.0 || (x.val.abs() <= slack(x, exact)) {
+    } else if x.val == 0.0 || (x.val.is_finite() && x.val.abs() <= slack(x, exact)) {
         0.0
     } else {
         x.val.signum()
@@ -262,6 +262,15 @@ fn unknown(_: f64) -> f64 {
     f64::INFINITY
 }
 
+/// 0, of an infinity too; none of no value.
+fn zero(x: f64) -> f64 {
+    if x.is_nan() {
+        x
+    } else {
+        0.0
+    }
+}
+
 fn square(x: f64) -> f64 {
     x * x
 }
@@ -361,7 +370,7 @@ pub(crate) const ARG: RealFn = one(
         if x < 0.0 {
             std::f64::consts::PI
         } else {
-            x * 0.0
+            zero(x)
         }
     },
     |_| 0.0,
@@ -373,7 +382,7 @@ pub(crate) const ITSELF: RealFn = RealFn::One {
     ulps: 0.0,
 };
 pub(crate) const IM: RealFn = RealFn::One {
-    f: |x| x * 0.0,
+    f: zero,
     df: |_| 0.0,
     ulps: 0.0,
 };

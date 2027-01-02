@@ -89,7 +89,6 @@ const FORMULAS: &[&str] = &[
     "x^(-3)",
     "x^x",
     "log_3(x)",
-    "log(x,5)",
     "1/(1+x^2)",
     "sqrt(1-x^2)",
     "|x-1|/(x-1)",
@@ -170,7 +169,7 @@ fn the_default_rules_are_the_librarys() {
     let mut differ = Vec::new();
     for text in CALLS.iter().chain(FORMULAS) {
         // Notation the other evaluator has no value for, or reads otherwise.
-        if ["clamp", "log(x,5)", "%", "deg", "binom"]
+        if ["clamp", "%", "deg", "binom"]
             .iter()
             .any(|t| text.contains(t))
         {
@@ -386,4 +385,21 @@ fn a_jump_allows_for_roundoff_and_no_more() {
     assert_eq!(at("round(x,-1)", 125.0), 130.0);
     // No bound worth the name: as the number stands.
     assert_eq!(at("floor(10^17 (x-1.0000001))", 1.0000001), 0.0);
+}
+
+#[test]
+fn an_infinity_has_a_side() {
+    let inf = f64::INFINITY;
+    for (text, up, down) in [
+        ("sign(x)", 1.0, -1.0),
+        ("im(x)", 0.0, 0.0),
+        ("re(x)", inf, -inf),
+        ("floor(x)", inf, -inf),
+        ("round(x)", inf, -inf),
+        ("arg(x)", 0.0, std::f64::consts::PI),
+    ] {
+        assert_eq!((at(text, inf), at(text, -inf)), (up, down), "{text}");
+        assert!(at(text, f64::NAN).is_nan(), "{text}");
+    }
+    assert!(at("mod(x,5)", inf).is_nan() && at("mod(x,5)", -inf).is_nan());
 }
