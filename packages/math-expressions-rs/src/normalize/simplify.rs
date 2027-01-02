@@ -40,6 +40,7 @@
 use crate::assumptions::{is_nonnegative, is_real, Assumptions};
 use crate::expr::{Expr, MathConst, SeqKind};
 use crate::num::{Number, Spelling};
+use num_bigint::BigInt;
 use num_rational::BigRational;
 use num_traits::{One, ToPrimitive, Zero};
 
@@ -1424,7 +1425,9 @@ fn rule_radical(e: &Expr, assumptions: &Assumptions) -> Option<Expr> {
         // sqrt / cbrt / nthroot applications.
         Expr::Apply(head, args) => {
             let Expr::Sym(s) = &**head else { return None };
-            let (degree, radicand, root) = as_root_call(&s.name(), args)?;
+            let Some((degree, radicand, root)) = as_root_call(&s.name(), args) else {
+                return root_of_other_index(&s.name(), args);
+            };
             root_of_0_or_1(e).or_else(|| simplify_root(degree, radicand, root, assumptions))
         }
         _ => None,
@@ -1488,6 +1491,41 @@ fn fold_numeric_radical(b: &Number, p: i64, q: i64) -> Option<Expr> {
     Some(Expr::Num(value))
 }
 
+/// `nthroot(r, n)` of a number `r` where `n` is 1, negative or a fraction, as
+/// the exact number it is: `nthroot(8, -3)` is 1/2, `nthroot(4, 1/2)` 16. `None`
+/// where it is none (`nthroot(8, -2)`), and for a negative `r` unless the root
+/// is a whole power of it, since no branch is agreed.
+fn root_of_other_index(name: &str, args: &[Expr]) -> Option<Expr> {
+    let ("nthroot", [radicand, Expr::Num(index)]) = (name, args) else {
+        return None;
+    };
+    if index.is_one() {
+        return is_infnan_constant(radicand).then(|| radicand.clone());
+    }
+    let Expr::Num(r) = radicand else { return None };
+    let (num, den) = as_small_rational(index)?;
+    // `r^(1/index)`, its sign in the numerator.
+    let (p, q) = (den.checked_mul(num.signum())?, num.checked_abs()?);
+    if q == 0 || (q != 1 && r.is_negative()) {
+        return None;
+    }
+    fold_numeric_radical(r, p, q)
+}
+
+/// The exact `q`-th root of `n`, a number too large for [`as_small_rational`],
+/// where it has one.
+fn exact_root_of_large(n: &Number, q: u32) -> Option<Number> {
+    let Number::Big(_) = n else { return None };
+    let r = n.to_bigrational()?;
+    let bits = r.numer().bits().max(r.denom().bits());
+    if bits > crate::resource_limits::current().max_gaussian_pow_bits {
+        return None;
+    }
+    let root = |v: &BigInt| Some(v.nth_root(q)).filter(|m| m.pow(q) == *v);
+    let m = BigRational::new(root(r.numer())?, root(r.denom())?);
+    Some(Number::from_bigrational_spelled(m, n.spelling()))
+}
+
 /// Simplify `root_degree( radicand )`: pull the odd-root sign of a negative
 /// coefficient and any perfect q-th-power factor of the (rational) coefficient
 /// out front. Returns `None` when nothing can be pulled.
@@ -1499,7 +1537,13 @@ fn simplify_root(
 ) -> Option<Expr> {
     let q = u32::try_from(degree).ok()?;
     let (coeff, rest) = split_coeff(radicand.clone());
-    let (cn, cd) = as_small_rational(&coeff)?;
+    let Some((cn, cd)) = as_small_rational(&coeff) else {
+        // A large one only as a whole: it is not searched for factors.
+        if rest.is_some() || (coeff.is_negative() && q % 2 == 0) {
+            return None;
+        }
+        return exact_root_of_large(&coeff, q).map(Expr::Num);
+    };
     if cn == 0 {
         return None; // a root of 0 is 0 (`root_of_0_or_1`)
     }
