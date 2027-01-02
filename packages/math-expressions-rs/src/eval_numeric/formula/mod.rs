@@ -28,6 +28,7 @@
 //! ```
 
 mod arith;
+pub mod backward;
 mod compile;
 pub(crate) mod functions;
 mod run;
