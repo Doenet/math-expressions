@@ -440,7 +440,7 @@ fn a_zero_keeps_the_sign_it_is_typed_with() {
 }
 
 /// The index `1/k` is the power `k`, of a negative number too; an infinite index
-/// or modulus gives no value.
+/// or modulus gives no value, nor does an index of 0.
 #[test]
 fn roots_of_a_fractional_index_are_powers() {
     for (text, x, is) in [
@@ -461,4 +461,5 @@ fn roots_of_a_fractional_index_are_powers() {
         assert!(at(text, -8.0).is_nan(), "{text}");
     }
     assert!(at("mod(x,1/0)", 3.0).is_nan() && at("nthroot(x,1/0)", 3.0).is_nan());
+    assert!(at("nthroot(x,0)", 5.0).is_nan() && at("nthroot(1,x)", f64::NAN).is_nan());
 }

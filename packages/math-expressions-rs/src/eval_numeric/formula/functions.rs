@@ -204,7 +204,7 @@ fn counts(f: fn(Complex64, Complex64) -> Option<Complex64>, xs: &[Approx64]) -> 
 
 fn nthroot(xs: &[Approx64], _: Exact) -> Approx64 {
     let [a, n] = [xs[0], xs[1]];
-    if n.val.is_infinite() {
+    if !n.val.is_finite() || n.val == 0.0 {
         return NONE;
     }
     let odd = n.val.fract() == 0.0 && n.val % 2.0 != 0.0;
