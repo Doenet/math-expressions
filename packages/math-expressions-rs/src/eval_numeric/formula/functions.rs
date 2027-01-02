@@ -128,11 +128,15 @@ fn round(xs: &[Approx64], exact: Exact) -> Approx64 {
     }
 }
 
-/// `a - b floor(a/b)`, which has the sign of `b`, and `a` where `b` is 0.
+/// `a - b floor(a/b)`, which has the sign of `b`, and `a` where `b` is 0. None
+/// where `b` is infinite.
 fn modulo(xs: &[Approx64], exact: Exact) -> Approx64 {
     let [a, b] = [xs[0], xs[1]];
     if b.val == 0.0 {
         return a;
+    }
+    if b.val.is_infinite() {
+        return NONE;
     }
     let q = super::arith::div(a, b);
     let near = q.val.round();
@@ -200,9 +204,22 @@ fn counts(f: fn(Complex64, Complex64) -> Option<Complex64>, xs: &[Approx64]) -> 
 
 fn nthroot(xs: &[Approx64], _: Exact) -> Approx64 {
     let [a, n] = [xs[0], xs[1]];
+    if n.val.is_infinite() {
+        return NONE;
+    }
     let odd = n.val.fract() == 0.0 && n.val % 2.0 != 0.0;
     if a.val < 0.0 && !odd {
-        return NONE;
+        // The index `1/3` is the power 3.
+        let power = (1.0 / n.val).round();
+        let whole = (power * n.val - 1.0).abs() <= 1e-12;
+        if n.val.fract() == 0.0 || !whole {
+            return NONE;
+        }
+        let val = libm::pow(a.val, power);
+        return Approx64 {
+            val,
+            err: super::arith::pow_err(a, settled(power), val),
+        };
     }
     let mut root = match n.val {
         2.0 => a.val.sqrt(),

@@ -209,9 +209,11 @@ impl Build {
             // The constants the last steps push are the last ones held.
             let from = f.consts.len() - n;
             let exact = exactly(&op, &self.exact[from..]);
+            let step = f.step(&op, &f.consts[from..]);
             let val = match &exact {
-                Some(n) => const_approx(n),
-                None => f.step(&op, &f.consts[from..]),
+                // An exact zero has no sign; `-0` as written has one.
+                Some(n) if !(n.is_zero() && step.val == 0.0) => const_approx(n),
+                _ => step,
             };
             // In complex steps, one with no real value may have another.
             if !(f.complex && val.val.is_nan()) {

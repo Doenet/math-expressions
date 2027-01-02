@@ -427,3 +427,38 @@ fn numbers_as_typed_are_added_and_divided_exactly() {
     assert!(worth("(0.5-0.5)^0", Rules::AS_WRITTEN).is_nan());
     assert!(worth("(1000.3-1000)/0.1+1", Rules::default()) < 4.0);
 }
+
+/// A zero typed with a sign keeps it, though as an exact number it has none.
+#[test]
+fn a_zero_keeps_the_sign_it_is_typed_with() {
+    for text in ["1/(-0)", "-1/0", "1/(0*(-1))"] {
+        assert_eq!(at(text, 0.0), f64::NEG_INFINITY, "{text}");
+    }
+    assert_eq!(at("-1/(-0)", 0.0), f64::INFINITY);
+    assert_eq!(at("1/(0.1+0.2-0.3)", 0.0), f64::INFINITY);
+    assert_eq!(at("atan2(-0,-1)", 0.0), -std::f64::consts::PI);
+}
+
+/// The index `1/k` is the power `k`, of a negative number too; an infinite index
+/// or modulus gives no value.
+#[test]
+fn roots_of_a_fractional_index_are_powers() {
+    for (text, x, is) in [
+        ("nthroot(x,1/3)", -8.0, -512.0),
+        ("nthroot(x,0.2)", -2.0, -32.0),
+        ("nthroot(x,0.1)", -1.0, 1.0),
+        ("nthroot(x,0.5)", 3.0, 9.0),
+        ("nthroot(x,3)", -8.0, -2.0),
+    ] {
+        assert!((at(text, x) - is).abs() <= 1e-12 * f64::abs(is), "{text}");
+    }
+    for text in [
+        "nthroot(x,0.3)",
+        "nthroot(x,2)",
+        "nthroot(x,0)",
+        "nthroot(x,1/0)",
+    ] {
+        assert!(at(text, -8.0).is_nan(), "{text}");
+    }
+    assert!(at("mod(x,1/0)", 3.0).is_nan() && at("nthroot(x,1/0)", 3.0).is_nan());
+}
